@@ -31,6 +31,106 @@
 {% endif %}
 
 <div class="page">
+    <!-- Welcome section -->
+    <section class="welcome">
+        <div>
+            <span class="tag tag-success">{{ cycle_status_text|default:'2025/26 applications open' }}</span>
+            <h1>Your next chapter<br>starts here.</h1>
+            <p>Complete your application and find a space that feels like home.</p>
+        </div>
+        <div class="deadline">
+            <span>{% icon 'clock' %}</span>
+            <div>
+                <small>APPLICATION DEADLINE</small>
+                <strong>{{ days_remaining_text|default:'18 days remaining' }}</strong>
+                <p>{{ deadline_text|default:'30 September, 11:59 PM' }}</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Progress Card -->
+    <section class="progress-card">
+        <div class="section-head">
+            <div>
+                <span class="eyebrow">YOUR APPLICATION</span>
+                <h2>Application progress</h2>
+            </div>
+            <strong>{% if is_submitted %}100% complete{% elif application %}{{ application.progress_percentage }}% complete{% else %}0% complete{% endif %}</strong>
+        </div>
+        <div class="step-track">
+            <div class="step {% if is_submitted %}done{% elif application and application.current_step > 1 %}done{% elif application %}current{% else %}current{% endif %}">
+                <span>{% if is_submitted or application and application.current_step > 1 %}{% icon 'check' 15 %}{% else %}1{% endif %}</span><b>Profile</b>
+            </div>
+            <div class="step {% if is_submitted %}done{% elif application and application.current_step > 2 %}done{% elif application and application.current_step == 2 %}current{% endif %}">
+                <span>{% if is_submitted or application and application.current_step > 2 %}{% icon 'check' 15 %}{% else %}2{% endif %}</span><b>Preferences</b>
+            </div>
+            <div class="step {% if is_submitted %}done{% elif application and application.current_step > 3 %}done{% elif application and application.current_step == 3 %}current{% endif %}">
+                <span>{% if is_submitted or application and application.current_step > 3 %}{% icon 'check' 15 %}{% else %}3{% endif %}</span><b>Review</b>
+            </div>
+            <div class="step {% if is_submitted %}done{% elif application and application.current_step == 4 %}current{% endif %}">
+                <span>{% if is_submitted %}{% icon 'check' 15 %}{% else %}4{% endif %}</span><b>Submitted</b>
+            </div>
+            <div class="step {% if application.status == 'allocated' %}done{% endif %}">
+                <span>{% if application.status == 'allocated' %}{% icon 'check' 15 %}{% else %}5{% endif %}</span><b>Allocated</b>
+            </div>
+        </div>
+        <div class="progress-action">
+            {% if is_submitted %}
+            <p>
+                <strong>Application Submitted ({{ application.application_id|default:'NST-25-10482' }})</strong><br>
+                <span>Your preferences are locked in for the draft allocation cycle.</span>
+            </p>
+            <a href="{% url 'status' %}" class="btn btn-primary btn-lime" style="color: #0c1a14; background: var(--lime);">
+                Track allocation status {% icon 'arrow' 17 %}
+            </a>
+            {% else %}
+            <p>
+                <strong>Next: {% if application %}Review your application{% elif not chk_roommate %}Complete Roommate Matching (Application Locked){% else %}Start your application{% endif %}</strong><br>
+                <span>{% if application %}Check your details before submitting.{% elif not chk_roommate %}Answer 3 roommate lifestyle questions to unlock your hostel application.{% else %}Rank your hostel and room preferences.{% endif %}</span>
+            </p>
+            <a href="{% if not chk_roommate and not application %}{% url 'roommate' %}?start=1&next={% url 'application' %}&required=1{% else %}{% url 'application' %}{% endif %}" class="btn btn-primary btn-lime" style="color: #0c1a14; background: var(--lime);">
+                {% if application %}Continue application{% elif not chk_roommate %}{% icon 'lock' 15 %} Unlock application{% else %}Start application{% endif %} {% icon 'arrow' 17 %}
+            </a>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Stats Grid -->
+    <section class="stats-grid" style="margin-bottom: 32px;">
+        <div class="stat-card">
+            <div class="stat-icon lime">{% icon 'file' %}</div>
+            <div>
+                <span>APPLICATION STATUS</span>
+                <strong>{% if is_submitted %}{{ application.get_status_display|default:'Submitted' }}{% elif application %}In progress{% else %}Not submitted{% endif %}</strong>
+                <small>{% if is_submitted and application.submitted_at %}Submitted {{ application.submitted_at|date:"d M, H:i" }}{% elif application %}Last saved recently{% else %}No active application{% endif %}</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">{% icon 'building' %}</div>
+            <div>
+                <span>TOP PREFERENCE</span>
+                <strong>{{ top_preference|default:'None selected' }}</strong>
+                <small>{{ top_preference_room|default:'Not selected' }}</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">{% icon 'bed' %}</div>
+            <div>
+                <span>ROOM PREFERENCE</span>
+                <strong>{% if application %}{{ application.room_type_preference|default:'Single room' }}{% else %}None selected{% endif %}</strong>
+                <small>{{ preferences_count|default:0 }} hostels ranked</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon mint">{% icon 'check' %}</div>
+            <div>
+                <span>PROFILE</span>
+                <strong>{{ student.eligibility_status|default:'Complete' }}</strong>
+                <small>Eligibility verified</small>
+            </div>
+        </div>
+    </section>
+
     <div class="page-heading">
         <div>
             <span class="eyebrow">FIND YOUR SPACE</span>

@@ -134,6 +134,75 @@
         </div>
     </div>
     {% endif %}
+    {% if has_filled_answers %}
+    <!-- Filled Questionnaire Summary & Edit View -->
+    <div class="panel" style="padding: 28px; margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px;">
+            <div>
+                <span class="tag tag-success" style="margin-bottom: 10px;">{% icon 'check' 13 %} QUESTIONNAIRE COMPLETED</span>
+                <h1 style="margin: 0 0 6px; font-size: 26px;">Your lifestyle answers</h1>
+                <p style="margin: 0; font-size: 13.5px; color: var(--muted);">
+                    Your responses are encrypted and private. Only compatibility themes are shown to other students.
+                </p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="btn btn-primary" type="button" onclick="editQuiz(0)">
+                    Edit answers {% icon 'arrow' 16 %}
+                </button>
+                <button class="btn btn-secondary" type="button" onclick="showMatches()">
+                    View my matches
+                </button>
+            </div>
+        </div>
+
+        <div style="display: grid; gap: 12px; margin-bottom: 22px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); flex-wrap: wrap;">
+                <div>
+                    <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px;">Question 1 of 3</small>
+                    <strong style="display: block; font-size: 14px; margin-bottom: 2px;">When do you usually go to sleep?</strong>
+                    <span id="saved-ans-sleep" class="tag tag-info" style="margin-top: 6px;">{{ roommate_profile.sleep_schedule|default:'Not set' }}</span>
+                </div>
+                <button type="button" class="btn btn-secondary" style="padding: 7px 14px; font-size: 12.5px;" onclick="editQuiz(0)">
+                    Edit
+                </button>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); flex-wrap: wrap;">
+                <div>
+                    <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px;">Question 2 of 3</small>
+                    <strong style="display: block; font-size: 14px; margin-bottom: 2px;">How do you prefer shared spaces?</strong>
+                    <span id="saved-ans-clean" class="tag tag-info" style="margin-top: 6px;">{{ roommate_profile.cleanliness|default:'Not set' }}</span>
+                </div>
+                <button type="button" class="btn btn-secondary" style="padding: 7px 14px; font-size: 12.5px;" onclick="editQuiz(1)">
+                    Edit
+                </button>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); flex-wrap: wrap;">
+                <div>
+                    <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px;">Question 3 of 3</small>
+                    <strong style="display: block; font-size: 14px; margin-bottom: 2px;">What noise level works for you?</strong>
+                    <span id="saved-ans-noise" class="tag tag-info" style="margin-top: 6px;">{{ roommate_profile.noise_level|default:'Not set' }}</span>
+                </div>
+                <button type="button" class="btn btn-secondary" style="padding: 7px 14px; font-size: 12.5px;" onclick="editQuiz(2)">
+                    Edit
+                </button>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--line);">
+            <span style="font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px;">
+                {% icon 'shield' 14 %} Encrypted at rest &middot; Only visible to you
+            </span>
+            <form method="POST" action="{% url 'withdraw-roommate-consent' %}" onsubmit="return confirm('Permanently delete your encrypted lifestyle questionnaire answers and withdraw matching consent?');">
+                {% csrf_token %}
+                <button class="btn btn-secondary" type="submit" style="color: #dc2626; font-size: 12.5px; padding: 7px 14px;">
+                    Withdraw consent &amp; delete data
+                </button>
+            </form>
+        </div>
+    </div>
+    {% else %}
     <div class="match-hero">
         <span class="hero-icon">{% icon 'spark' 28 %}</span>
         <span class="tag tag-info">PRIVATE BY DESIGN</span>
@@ -170,6 +239,7 @@
             <span>Based on shared living habits</span>
         </div>
     </div>
+    {% endif %}
 </div>
 
 <!-- Mode 2: Quiz -->
@@ -215,8 +285,11 @@
             <p>Based on the preferences you chose. Only compatibility themes are shown.</p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button class="btn btn-secondary" type="button" onclick="startQuiz()">
-                Update preferences
+            <button class="btn btn-secondary" type="button" onclick="showSavedAnswers()">
+                View my answers
+            </button>
+            <button class="btn btn-secondary" type="button" onclick="editQuiz(0)">
+                Edit preferences
             </button>
             <form method="POST" action="{% url 'withdraw-roommate-consent' %}" onsubmit="return confirm('Permanently delete your encrypted lifestyle questionnaire answers and withdraw matching consent?');">
                 {% csrf_token %}
@@ -312,14 +385,38 @@
 
     let currentStep = 0;
     let selectedAnswers = [];
+    const savedAnswers = {{ saved_answers_json|safe }};
+
+    function prefillFromSaved() {
+        const vals = [savedAnswers.sleep_schedule, savedAnswers.cleanliness, savedAnswers.noise_level];
+        selectedAnswers = quizQuestions.map((q, idx) => {
+            const matchIdx = q.options.indexOf(vals[idx]);
+            return matchIdx >= 0 ? matchIdx : undefined;
+        });
+    }
 
     function startQuiz() {
         currentStep = 0;
-        selectedAnswers = [];
+        prefillFromSaved();
         document.getElementById('roommate-intro').style.display = 'none';
         document.getElementById('roommate-matches').style.display = 'none';
         document.getElementById('roommate-quiz').style.display = 'block';
         renderQuestion();
+    }
+
+    function editQuiz(stepIdx) {
+        prefillFromSaved();
+        currentStep = (typeof stepIdx === 'number' && stepIdx >= 0 && stepIdx < quizQuestions.length) ? stepIdx : 0;
+        document.getElementById('roommate-intro').style.display = 'none';
+        document.getElementById('roommate-matches').style.display = 'none';
+        document.getElementById('roommate-quiz').style.display = 'block';
+        renderQuestion();
+    }
+
+    function showSavedAnswers() {
+        document.getElementById('roommate-quiz').style.display = 'none';
+        document.getElementById('roommate-matches').style.display = 'none';
+        document.getElementById('roommate-intro').style.display = 'block';
     }
 
     function showMatches() {
@@ -368,11 +465,15 @@
         const cleanMap = ['Very tidy', 'Generally tidy', 'Relaxed', 'Flexible'];
         const noiseMap = ['Very quiet', 'Low background noise', 'Music is okay', 'Flexible'];
 
+        const chosenSleep = sleepMap[selectedAnswers[0]] || savedAnswers.sleep_schedule || '10 PM – 12 AM';
+        const chosenClean = cleanMap[selectedAnswers[1]] || savedAnswers.cleanliness || 'Generally tidy';
+        const chosenNoise = noiseMap[selectedAnswers[2]] || savedAnswers.noise_level || 'Low background noise';
+
         const formData = new FormData();
         formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-        formData.append('sleep_schedule', sleepMap[selectedAnswers[0]] || '10 PM – 12 AM');
-        formData.append('cleanliness', cleanMap[selectedAnswers[1]] || 'Generally tidy');
-        formData.append('noise_level', noiseMap[selectedAnswers[2]] || 'Low background noise');
+        formData.append('sleep_schedule', chosenSleep);
+        formData.append('cleanliness', chosenClean);
+        formData.append('noise_level', chosenNoise);
         formData.append('next_url', '{{ next_url|escapejs }}');
 
         try {
@@ -384,6 +485,16 @@
                 }
             });
             const data = await resp.json();
+            savedAnswers.sleep_schedule = chosenSleep;
+            savedAnswers.cleanliness = chosenClean;
+            savedAnswers.noise_level = chosenNoise;
+            const sleepEl = document.getElementById('saved-ans-sleep');
+            const cleanEl = document.getElementById('saved-ans-clean');
+            const noiseEl = document.getElementById('saved-ans-noise');
+            if (sleepEl) sleepEl.textContent = chosenSleep;
+            if (cleanEl) cleanEl.textContent = chosenClean;
+            if (noiseEl) noiseEl.textContent = chosenNoise;
+
             const target = (data && data.redirect_url) || "{{ next_url|escapejs }}";
             if (target && ('{{ is_required_for_app }}' === 'True' || target.indexOf('application') !== -1)) {
                 window.location.href = target;

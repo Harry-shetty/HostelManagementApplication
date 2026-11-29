@@ -18,112 +18,6 @@ from housing.decorators import student_required
 from housing.views import get_base_context, invalidate_student_caches
 
 @student_required
-def overview(request):
-    ctx = get_base_context(request, 'overview', is_admin=False)
-    profile = getattr(request.user, 'profile', None)
-    student = profile.student_profile if (profile and profile.student_profile) else Student.objects.filter(student_id='STU-204810').first()
-
-    app = Application.objects.filter(student=student).first() if student else None
-    preferences = list(app.preferences.all().select_related('hostel').order_by('rank')) if app else []
-    top_pref = preferences[0].hostel.name if preferences else 'None selected'
-    top_pref_room = app.room_type_preference if app else 'Not selected'
-    is_submitted = bool(app and app.status in ('submitted', 'under_review', 'allocated'))
-
-    # Dynamic Cycle and Deadline
-    cycle = AllocationCycle.objects.filter(is_active=True).first()
-    academic_year = cycle.academic_year if cycle else '2025/26'
-    cycle_status_text = f"{academic_year} applications open"
-
-    now = timezone.now()
-    if cycle and cycle.window_close:
-        days_left = (cycle.window_close - now).days
-        days_remaining_text = f"{max(0, days_left)} days remaining" if days_left >= 0 else "Application window closed"
-        deadline_text = cycle.window_close.strftime("%d %B, %I:%M %p")
-    else:
-        days_remaining_text = "18 days remaining"
-        deadline_text = "30 September, 11:59 PM"
-
-    # Roommate completion check
-    is_roommate_completed = request.session.get('roommate_quiz_completed', False)
-    if not is_roommate_completed and student:
-        is_roommate_completed = AuditLog.objects.filter(
-            actor=student.name, action__icontains="Roommate matching quiz completed"
-        ).exists()
-        if is_roommate_completed:
-            request.session['roommate_quiz_completed'] = True
-
-    # Dynamic Checklist calculation
-    chk_profile = True
-    chk_eligibility = bool(student and student.eligibility_status == 'Verified')
-    chk_hostels = len(preferences) > 0
-    chk_roommate = is_roommate_completed
-    chk_submitted = is_submitted
-
-    checklist_score = sum([
-        1 if chk_profile else 0,
-        1 if chk_eligibility else 0,
-        1 if chk_hostels else 0,
-        1 if chk_roommate else 0,
-        1 if chk_submitted else 0,
-    ])
-
-    # Dynamic Latest Updates
-    recent_updates = []
-    if is_submitted and app:
-        recent_updates.append({
-            'title': f"Application {app.application_id} submitted",
-            'time': app.submitted_at.strftime('%d %b, %H:%M') if app.submitted_at else 'Submitted',
-            'icon': 'check',
-            'is_cream': False
-        })
-    if is_roommate_completed:
-        recent_updates.append({
-            'title': "Roommate preferences completed",
-            'time': "Profile active",
-            'icon': 'users',
-            'is_cream': True
-        })
-    if student and student.eligibility_status == 'Verified':
-        recent_updates.append({
-            'title': "Your eligibility was verified",
-            'time': "Today, 10:42 AM",
-            'icon': 'bell',
-            'is_cream': False
-        })
-    recent_updates.append({
-        'title': "New rooms at Boys Hostel 3",
-        'time': "26 beds available",
-        'icon': 'building',
-        'is_cream': True
-    })
-    recent_updates = recent_updates[:4]
-
-    overview_data = {
-        'student': student,
-        'application': app,
-        'is_submitted': is_submitted,
-        'hostels': list(Hostel.objects.all()[:2]),
-        'preferences': preferences,
-        'top_preference': top_pref,
-        'top_preference_room': top_pref_room,
-        'preferences_count': len(preferences) if preferences else 0,
-        'cycle_status_text': cycle_status_text,
-        'days_remaining_text': days_remaining_text,
-        'deadline_text': deadline_text,
-        'chk_profile': chk_profile,
-        'chk_eligibility': chk_eligibility,
-        'chk_hostels': chk_hostels,
-        'chk_roommate': chk_roommate,
-        'chk_submitted': chk_submitted,
-        'checklist_score': checklist_score,
-        'recent_updates': recent_updates,
-        'notifications': ctx.get('notifications', [])[:3],
-    }
-
-    ctx.update(overview_data)
-    return render(request, 'student/overview.html', ctx)
-
-@student_required
 def hostels_view(request):
     profile = getattr(request.user, 'profile', None)
     student = profile.student_profile if (profile and profile.student_profile) else Student.objects.filter(student_id='STU-204810').first()
@@ -151,8 +45,38 @@ def hostels_view(request):
     else:
         hostels_qs = all_hostels
 
+    app = Application.objects.filter(student=student).first() if student else None
+    preferences = list(app.preferences.all().select_related('hostel').order_by('rank')) if app else []
+    top_pref = preferences[0].hostel.name if preferences else 'None selected'
+    top_pref_room = app.room_type_preference if app else 'Not selected'
+    is_submitted = bool(app and app.status in ('submitted', 'under_review', 'allocated'))
+
+    cycle = AllocationCycle.objects.filter(is_active=True).first()
+    academic_year = cycle.academic_year if cycle else '2025/26'
+    cycle_status_text = f"{academic_year} applications open"
+
+    now = timezone.now()
+    if cycle and cycle.window_close:
+        days_left = (cycle.window_close - now).days
+        days_remaining_text = f"{max(0, days_left)} days remaining" if days_left >= 0 else "Application window closed"
+        deadline_text = cycle.window_close.strftime("%d %B, %I:%M %p")
+    else:
+        days_remaining_text = "18 days remaining"
+        deadline_text = "30 September, 11:59 PM"
+
     ctx = get_base_context(request, 'hostels', is_admin=False)
     ctx.update({
+        'student': student,
+        'application': app,
+        'is_submitted': is_submitted,
+        'preferences': preferences,
+        'top_preference': top_pref,
+        'top_preference_room': top_pref_room,
+        'preferences_count': len(preferences) if preferences else 0,
+        'cycle_status_text': cycle_status_text,
+        'days_remaining_text': days_remaining_text,
+        'deadline_text': deadline_text,
+        'chk_roommate': is_completed,
         'hostels': hostels_qs,
         'search_query': query,
         'total_available': sum(h.beds_available for h in hostels_qs),
@@ -172,13 +96,33 @@ def roommate_view(request):
     profile = getattr(request.user, 'profile', None)
     student = profile.student_profile if (profile and profile.student_profile) else Student.objects.filter(student_id='STU-204810').first()
 
-    is_completed = request.session.get('roommate_quiz_completed', False)
+    roommate_profile = (
+        RoommateProfile.objects.filter(student=student, is_active=True, consented=True).first()
+        if student else None
+    )
+    has_filled_answers = bool(
+        roommate_profile and (
+            roommate_profile.sleep_schedule
+            or roommate_profile.cleanliness
+            or roommate_profile.noise_level
+        )
+    )
+
+    is_completed = has_filled_answers or request.session.get('roommate_quiz_completed', False)
     if not is_completed and student:
         is_completed = AuditLog.objects.filter(
             actor=student.name, action__icontains="Roommate matching quiz completed"
         ).exists()
         if is_completed:
             request.session['roommate_quiz_completed'] = True
+    elif has_filled_answers:
+        request.session['roommate_quiz_completed'] = True
+
+    saved_answers_payload = {
+        'sleep_schedule': roommate_profile.sleep_schedule if roommate_profile else '',
+        'cleanliness': roommate_profile.cleanliness if roommate_profile else '',
+        'noise_level': roommate_profile.noise_level if roommate_profile else '',
+    }
 
     cache_key = f"student_roommate_data_{student.student_id if student else 'default'}"
     roommate_data = cache.get(cache_key)
@@ -195,6 +139,9 @@ def roommate_view(request):
     next_dest = request.GET.get('next', reverse('hostels'))
     is_required = request.GET.get('required') == '1' or 'application' in next_dest
     ctx.update({
+        'roommate_profile': roommate_profile,
+        'has_filled_answers': has_filled_answers,
+        'saved_answers_json': json.dumps(saved_answers_payload),
         'is_completed': is_completed,
         'auto_start': request.GET.get('start') == '1' or request.GET.get('prompt') == '1',
         'next_url': next_dest,

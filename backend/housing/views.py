@@ -108,7 +108,7 @@ def login_view(request):
         profile = getattr(request.user, 'profile', None)
         if request.user.is_staff or (profile and profile.is_admin()):
             return redirect(next_url or 'admin-overview')
-        return redirect(next_url or 'overview')
+        return redirect(next_url or 'hostels')
 
     error = None
     if request.method == 'POST':
@@ -129,7 +129,7 @@ def login_view(request):
             
             if next_target:
                 return redirect(next_target)
-            return redirect('admin-overview' if is_admin else 'overview')
+            return redirect('admin-overview' if is_admin else 'hostels')
         else:
             error = 'Invalid credentials. Please verify your username and password.'
 
@@ -147,7 +147,7 @@ def signup_view(request):
         profile = getattr(request.user, 'profile', None)
         if request.user.is_staff or (profile and profile.is_admin()):
             return redirect('admin-overview')
-        return redirect('overview')
+        return redirect('hostels')
 
     error = None
     form_data = {
@@ -265,7 +265,7 @@ def signup_view(request):
 
                     login(request, user, backend='housing.auth_backend.CachedModelBackend')
                     messages.success(request, f"Welcome to Nestora, {name}! Your student housing account is ready.")
-                    return redirect('overview')
+                    return redirect('hostels')
             except Exception as e:
                 error = f"Could not create account: {str(e)}"
 

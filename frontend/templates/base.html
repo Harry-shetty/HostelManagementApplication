@@ -746,7 +746,7 @@
         <!-- Sidebar Navigation -->
         <aside id="main-sidebar" class="sidebar">
             <div class="sidebar-header-row">
-                <div class="brand" onclick="window.location.href='{% if is_admin %}{% url 'admin-overview' %}{% else %}{% url 'overview' %}{% endif %}'" role="button" tabindex="0">
+                <div class="brand" onclick="window.location.href='{% if is_admin %}{% url 'admin-overview' %}{% else %}{% url 'hostels' %}{% endif %}'" role="button" tabindex="0">
                     {% logo_icon 32 %}
                     <span>Nestora<small>Student living, simplified</small></span>
                 </div>
@@ -879,33 +879,13 @@
                         </div>
                     </div>
                 {% else %}
-                    <a href="{% url 'overview' %}" class="nav-item {% if active_view == 'overview' %}active{% endif %}">
-                        {% icon 'home' %}<span>Overview</span>
+                    <a href="{% url 'hostels' %}" class="nav-item {% if active_view == 'hostels' %}active{% endif %}" title="Explore campus residences, rooms &amp; fees">
+                        {% icon 'building' %}<span>Find a Hostel</span>
                     </a>
 
-                    <!-- Hostels & Roommates Dropdown -->
-                    <div class="nav-dropdown">
-                        <a href="{% url 'roommate' %}" class="nav-item has-dropdown {% if active_view in 'hostels roommate' %}active{% endif %}">
-                            {% icon 'users' %}<span>Explore</span>
-                            <span class="dropdown-chevron">{% icon 'chevron-down' 12 %}</span>
-                        </a>
-                        <div class="nav-dropdown-menu">
-                            <a href="{% url 'roommate' %}" class="dropdown-link {% if active_view == 'roommate' %}active{% endif %}">
-                                <span class="dropdown-icon">{% icon 'users' 16 %}</span>
-                                <div>
-                                    <strong>Roommate Matching</strong>
-                                    <small>Compatibility quiz &amp; match profiles</small>
-                                </div>
-                            </a>
-                            <a href="{% url 'hostels' %}" class="dropdown-link {% if active_view == 'hostels' %}active{% endif %}">
-                                <span class="dropdown-icon">{% icon 'building' 16 %}</span>
-                                <div>
-                                    <strong>Find a Hostel</strong>
-                                    <small>Explore campus residences, rooms &amp; fees</small>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
+                    <a href="{% url 'roommate' %}" class="nav-item {% if active_view == 'roommate' %}active{% endif %}" title="Compatibility quiz &amp; match profiles">
+                        {% icon 'users' %}<span>Roommate Matching</span>
+                    </a>
 
                     <!-- Application Dropdown -->
                     <div class="nav-dropdown">
