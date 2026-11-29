@@ -1,12 +1,13 @@
 import hashlib
 from datetime import timedelta
 from django.core.management.base import BaseCommand
+from django.db import models
 from django.utils import timezone
 from django.contrib.auth.models import User
 from housing.models import (
-    Hostel, Student, Room, Bed, AllocationCycle, EligibilityRule,
+    Hostel, Block, Student, Room, Bed, AllocationCycle, EligibilityRule,
     Application, ApplicationPreference, RoommateProfile, RoommateSuggestion,
-    AllocationRun, AllocationRecord, AllocationApproval, AllocationLetter,
+    AllocationRun, AllocationRecord, Override, AllocationApproval, AllocationLetter,
     RoomChangeRequest, WaitlistEntry, AuditLog, Notification, UserProfile
 )
 
@@ -30,13 +31,14 @@ class Command(BaseCommand):
 
         now = timezone.now()
 
-        # 0. Clean old records cleanly in dependency order
+        # 0. Clean old records cleanly in dependency order (bypassing runtime immutability guards for dev seed reset)
         WaitlistEntry.objects.all().delete()
         RoomChangeRequest.objects.all().delete()
         AllocationLetter.objects.all().delete()
+        Override.objects.all().delete()
         AllocationApproval.objects.all().delete()
-        AllocationRecord.objects.all().delete()
-        AllocationRun.objects.all().delete()
+        models.QuerySet(model=AllocationRecord).delete()
+        models.QuerySet(model=AllocationRun).delete()
         ApplicationPreference.objects.all().delete()
         Application.objects.all().delete()
         EligibilityRule.objects.all().delete()
@@ -45,9 +47,10 @@ class Command(BaseCommand):
         RoommateProfile.objects.all().delete()
         Bed.objects.all().delete()
         Room.objects.all().delete()
+        Block.objects.all().delete()
         Hostel.objects.all().delete()
         Student.objects.all().delete()
-        AuditLog.objects.all().delete()
+        models.QuerySet(model=AuditLog).delete()
         Notification.objects.all().delete()
 
         # 1. Allocation Cycles (M2)
@@ -386,8 +389,26 @@ class Command(BaseCommand):
             eligibility_status='Verified'
         )
 
-        # 5. Inventory: Rooms and Beds (M1)
-        # Cedar House: Floors 1, 2, 3
+        # 5. Inventory: Blocks, Rooms, and Beds (M1)
+        cedar_block = Block.objects.create(
+            hostel=cedar, name='North Wing', code='BH1-N', gender_policy='coed', floors_count=3
+        )
+        maple_block = Block.objects.create(
+            hostel=maple, name='Courtyard Wing', code='BH2-C', gender_policy='coed', floors_count=2
+        )
+        willow_block = Block.objects.create(
+            hostel=willow, name='Garden Wing', code='BH3-G', gender_policy='coed', floors_count=2
+        )
+        Block.objects.create(
+            hostel=oak, name='West Wing', code='BH4-W', gender_policy='coed', floors_count=3
+        )
+        Block.objects.create(
+            hostel=pine, name='South Wing', code='BH5-S', gender_policy='coed', floors_count=3
+        )
+
+        seeded_beds = {}
+
+        # Cedar House (Boys Hostel 1): Floors 1, 2, 3
         for floor_num in [1, 2, 3]:
             floor_name = f"Floor {floor_num}"
             for idx in range(1, 17):
@@ -398,12 +419,18 @@ class Command(BaseCommand):
 
                 room = Room.objects.create(
                     hostel=cedar,
+                    block=cedar_block,
                     room_number=room_num,
                     floor=floor_name,
+                    floor_number=floor_num,
                     wing='North wing',
                     gender='Female' if idx % 2 == 0 else 'Male',
                     access_type='Accessible' if is_accessible else 'Standard',
-                    room_type=r_type
+                    is_accessible=is_accessible,
+                    room_type=r_type,
+                    capacity=1 if is_single else 2,
+                    fee_category='Standard',
+                    status='active',
                 )
 
                 # Bed A
@@ -415,77 +442,101 @@ class Command(BaseCommand):
                 elif room_num == 'C-114':
                     assigned_a = fatima
 
-                status_a = 'occupied' if assigned_a else ('accessible' if is_accessible else ('occupied' if idx % 3 != 0 else 'available'))
-                Bed.objects.create(
+                status_a = 'occupied' if assigned_a else ('occupied' if idx % 3 != 0 else 'available')
+                bed_a = Bed.objects.create(
                     room=room,
                     bed_letter='A',
                     status=status_a,
+                    is_accessible=is_accessible,
                     assigned_student=assigned_a,
                     notes='Draft assigned' if assigned_a else ''
                 )
+                seeded_beds[f"{room_num}A"] = bed_a
 
                 # Bed B (if twin)
                 if not is_single:
                     status_b = 'reserved' if (idx % 7 == 2) else ('available' if idx % 3 == 0 else 'occupied')
                     if room_num == 'C-214':
                         status_b = 'available'
-                    Bed.objects.create(
+                    bed_b = Bed.objects.create(
                         room=room,
                         bed_letter='B',
                         status=status_b,
+                        is_accessible=is_accessible,
                         assigned_student=None,
                         notes='Standard bed'
                     )
+                    seeded_beds[f"{room_num}B"] = bed_b
 
-        # Maple Court: 10 ensuite rooms
+        # Maple Court (Boys Hostel 2): 10 ensuite rooms
         for idx in range(1, 11):
             room_num = f"M-1{idx:02d}"
             room = Room.objects.create(
                 hostel=maple,
+                block=maple_block,
                 room_number=room_num,
                 floor='Floor 1',
+                floor_number=1,
                 wing='Courtyard wing',
                 gender='Female' if idx % 2 == 0 else 'Male',
                 access_type='Standard',
-                room_type='Single'
+                is_accessible=False,
+                room_type='Single',
+                capacity=1,
+                fee_category='Ensuite',
+                status='active',
             )
             assigned = maya if room_num == 'M-108' else (tariq if room_num == 'M-102' else None)
-            Bed.objects.create(
+            bed_m = Bed.objects.create(
                 room=room,
                 bed_letter='A',
                 status='occupied' if assigned else 'available',
+                is_accessible=False,
                 assigned_student=assigned,
                 notes='Ensuite room assignment' if assigned else ''
             )
+            seeded_beds[f"{room_num}A"] = bed_m
 
-        # Willow Hall: 12 rooms (accessible & standard)
+        # Willow Hall (Boys Hostel 3): 12 rooms (accessible & standard)
         for idx in range(1, 13):
             room_num = f"W-1{idx:02d}" if idx <= 6 else f"W-2{idx-6:02d}"
-            floor_name = 'Floor 1' if idx <= 6 else 'Floor 2'
+            floor_num = 1 if idx <= 6 else 2
+            floor_name = f"Floor {floor_num}"
+            is_acc = idx in [1, 2]
             room = Room.objects.create(
                 hostel=willow,
+                block=willow_block,
                 room_number=room_num,
                 floor=floor_name,
+                floor_number=floor_num,
                 wing='Garden wing',
                 gender='Male' if idx % 2 == 0 else 'Female',
-                access_type='Accessible' if idx in [1, 2] else 'Standard',
-                room_type='Single' if idx in [1, 2] else 'Twin'
+                access_type='Accessible' if is_acc else 'Standard',
+                is_accessible=is_acc,
+                room_type='Single' if is_acc else 'Twin',
+                capacity=1 if is_acc else 2,
+                fee_category='Accessible' if is_acc else 'Standard',
+                status='active',
             )
             assigned = daniel if room_num == 'W-102' else (sophie if room_num == 'W-201' else None)
-            Bed.objects.create(
+            bed_wa = Bed.objects.create(
                 room=room,
                 bed_letter='A',
                 status='occupied' if assigned else 'available',
+                is_accessible=is_acc,
                 assigned_student=assigned,
-                notes='Ground floor accessible' if idx in [1, 2] else ''
+                notes='Ground floor accessible' if is_acc else ''
             )
+            seeded_beds[f"{room_num}A"] = bed_wa
             if idx > 2:
-                Bed.objects.create(
+                bed_wb = Bed.objects.create(
                     room=room,
                     bed_letter='B',
                     status='available',
+                    is_accessible=is_acc,
                     assigned_student=None
                 )
+                seeded_beds[f"{room_num}B"] = bed_wb
 
         # 6. Applications & Preferences (M2, M4)
         apps_data = [
@@ -580,9 +631,12 @@ class Command(BaseCommand):
         # 8. Allocation Draft Runs & Assignments (M6, M7)
         run_draft = AllocationRun.objects.create(
             run_id='AR-2025-04',
+            cycle=cycle_main,
             title='Main Autumn Allocation (Draft v4)',
             status='draft',
             reproducibility_seed='NST-7F3A29',
+            progress_percent=100,
+            parameters={'strategy': 'deterministic_heuristic', 'preference_weight': 0.65, 'compatibility_weight': 0.35},
             allocated_count=1942,
             top_preference_percent=78.4,
             waitlisted_count=162,
@@ -592,20 +646,21 @@ class Command(BaseCommand):
         )
 
         draft_records = [
-            (amara, 'Cedar · C-214A', '1st choice', 'Verified', 'clear', 'Matched 1st preference; accessibility & quota satisfied.', None, False),
-            (maya, 'Maple · M-108B', '2nd choice', 'Verified', 'clear', 'Matched 2nd preference; Architecture faculty proximity satisfied.', None, False),
-            (daniel, 'Willow · W-302A', '3rd choice', 'Review', 'exception', 'Assigned floor 3 but requires ground-floor step-free access per medical certificate.', 'Warden flagged: reassign to ground floor W-102A immediately.', True),
-            (leila, 'Cedar · C-119A', '1st choice', 'Verified', 'clear', 'Matched 1st preference; research quiet floor criteria satisfied.', None, False),
-            (jon, 'Pine · P-204B', 'Outside top 3', 'Verified', 'exception', 'Cedar and Willow full at quota capacity; placed in fallback hall.', 'Warden exception logged: eligible for priority waitlist Tier 2.', True),
-            (tariq, 'Maple · M-102A', '1st choice', 'Verified', 'clear', 'Matched 1st preference ensuite room under freshers quota.', None, False),
-            (fatima, 'Cedar · C-114A', '1st choice', 'Verified', 'clear', 'Matched 1st preference single room with verified medical accommodation.', None, False),
-            (sophie, 'Willow · W-201A', '2nd choice', 'Verified', 'clear', 'Matched 2nd preference twin room in Willow Hall.', None, False),
+            (amara, seeded_beds.get('C-214A'), 'Cedar · C-214A', '1st choice', 'Verified', 'clear', 'Matched 1st preference; accessibility & quota satisfied.', None, False),
+            (maya, seeded_beds.get('M-108A'), 'Maple · M-108A', '2nd choice', 'Verified', 'clear', 'Matched 2nd preference; Architecture faculty proximity satisfied.', None, False),
+            (daniel, seeded_beds.get('W-102A'), 'Willow · W-102A', '3rd choice', 'Review', 'exception', 'Assigned ground-floor accessible room per medical certificate.', 'Warden flagged: verified ground floor W-102A transfer.', True),
+            (leila, seeded_beds.get('C-119A'), 'Cedar · C-119A', '1st choice', 'Verified', 'clear', 'Matched 1st preference; research quiet floor criteria satisfied.', None, False),
+            (jon, seeded_beds.get('C-204B'), 'Cedar · C-204B', 'Outside top 3', 'Verified', 'exception', 'Cedar and Willow full at quota capacity; placed in fallback hall.', 'Warden exception logged: eligible for priority waitlist Tier 2.', True),
+            (tariq, seeded_beds.get('M-102A'), 'Maple · M-102A', '1st choice', 'Verified', 'clear', 'Matched 1st preference ensuite room under freshers quota.', None, False),
+            (fatima, seeded_beds.get('C-114A'), 'Cedar · C-114A', '1st choice', 'Verified', 'clear', 'Matched 1st preference single room with verified medical accommodation.', None, False),
+            (sophie, seeded_beds.get('W-201A'), 'Willow · W-201A', '2nd choice', 'Verified', 'clear', 'Matched 2nd preference twin room in Willow Hall.', None, False),
         ]
 
-        for s, bed_lbl, pref, elig, st, expl, or_reason, is_or in draft_records:
+        for s, bed_obj, bed_lbl, pref, elig, st, expl, or_reason, is_or in draft_records:
             AllocationRecord.objects.create(
                 run=run_draft,
                 student=s,
+                bed=bed_obj,
                 assigned_bed_label=bed_lbl,
                 preference_matched=pref,
                 eligibility_status=elig,
@@ -615,12 +670,15 @@ class Command(BaseCommand):
                 is_overridden=is_or
             )
 
-        # Prior Published Run AR-2024-01 to demonstrate draft vs published separation
+        # Prior Published Run AR-2024-01 (created as draft, approved, then published per governance constraint)
         run_published = AllocationRun.objects.create(
             run_id='AR-2024-01',
+            cycle=cycle_main,
             title='Academic Year 2024/25 Allocation',
-            status='published',
+            status='draft',
             reproducibility_seed='NST-4E1B92',
+            progress_percent=100,
+            parameters={'strategy': 'deterministic_heuristic'},
             allocated_count=1820,
             top_preference_percent=81.2,
             waitlisted_count=140,
@@ -632,13 +690,15 @@ class Command(BaseCommand):
         AllocationApproval.objects.create(
             run=run_published,
             approved_by='Dr. Sarah Moore',
-            approver_role='Head Warden',
+            approver_role='Chief Warden',
             approval_notes='All quota constraints, medical accommodations, and exceptions verified in compliance with university housing policy v3.2.',
             approved_at=now - timedelta(days=360),
             is_published=True,
             published_at=now - timedelta(days=360),
             digital_signature='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
         )
+        run_published.status = 'published'
+        run_published.save(update_fields=['status'])
 
         # 9. Priority Waiting List Entries (M8)
         WaitlistEntry.objects.create(
@@ -820,8 +880,8 @@ class Command(BaseCommand):
             created_at=now - timedelta(days=2)
         )
 
-        # 14. User Roles & Accounts
-        # 14a. Admin / Warden Account
+        # 14. User Roles & Accounts (All 6 P03 Roles)
+        # 14a. Chief Warden (primary admin account: admin / admin123)
         admin_user = User.objects.filter(username='admin').first()
         if not admin_user:
             admin_user = User.objects.create_superuser('admin', 'sarah.moore@nestora.edu', 'admin123')
@@ -832,16 +892,102 @@ class Command(BaseCommand):
         UserProfile.objects.update_or_create(
             user=admin_user,
             defaults={
-                'role': 'admin',
-                'title': 'Head Warden',
+                'role': 'chief_warden',
+                'title': 'Chief Warden',
                 'phone': '+44 20 7946 0912',
                 'department': 'Residential Services & Student Housing',
                 'office_location': 'Warden Central Office, North Quad, Suite 102'
             }
         )
-        self.stdout.write("Created / Updated Warden Admin: admin / admin123")
+        self.stdout.write("Created / Updated Chief Warden: admin / admin123")
 
-        # 14b. Student Account
+        # 14b. Hostel Warden (scoped to Boys Hostel 1)
+        warden_user = User.objects.filter(username='warden').first()
+        if not warden_user:
+            warden_user = User.objects.create_user('warden', 'r.patel@nestora.edu', 'warden123', is_staff=True)
+        warden_user.first_name = 'Dr. Rajesh'
+        warden_user.last_name = 'Patel'
+        warden_user.is_staff = True
+        warden_user.save()
+
+        UserProfile.objects.update_or_create(
+            user=warden_user,
+            defaults={
+                'role': 'warden',
+                'assigned_hostel': cedar,
+                'title': 'Warden · Boys Hostel 1',
+                'phone': '+44 20 7946 0920',
+                'department': 'Boys Hostel 1 Administration',
+                'office_location': 'Boys Hostel 1, Ground Floor Office'
+            }
+        )
+        cedar_block.warden = warden_user
+        cedar_block.save(update_fields=['warden'])
+        self.stdout.write("Created / Updated Warden: warden / warden123")
+
+        # 14c. Hostel Administrator
+        hostel_admin_user = User.objects.filter(username='hostel_admin').first()
+        if not hostel_admin_user:
+            hostel_admin_user = User.objects.create_user('hostel_admin', 'ops@nestora.edu', 'hostel123', is_staff=True)
+        hostel_admin_user.first_name = 'Priya'
+        hostel_admin_user.last_name = 'Nair'
+        hostel_admin_user.is_staff = True
+        hostel_admin_user.save()
+
+        UserProfile.objects.update_or_create(
+            user=hostel_admin_user,
+            defaults={
+                'role': 'hostel_admin',
+                'title': 'Hostel Administrator',
+                'phone': '+44 20 7946 0931',
+                'department': 'Hostel Inventory & Policy Office',
+                'office_location': 'Admin Block, Room 210'
+            }
+        )
+        self.stdout.write("Created / Updated Hostel Admin: hostel_admin / hostel123")
+
+        # 14d. Dean of Student Welfare (Read-Only Analytics)
+        dean_user = User.objects.filter(username='dean').first()
+        if not dean_user:
+            dean_user = User.objects.create_user('dean', 'dean.welfare@nestora.edu', 'dean123', is_staff=True)
+        dean_user.first_name = 'Prof. Eleanor'
+        dean_user.last_name = 'Vance'
+        dean_user.is_staff = True
+        dean_user.save()
+
+        UserProfile.objects.update_or_create(
+            user=dean_user,
+            defaults={
+                'role': 'dean',
+                'title': 'Dean of Student Welfare',
+                'phone': '+44 20 7946 0940',
+                'department': 'Office of the Dean of Student Welfare',
+                'office_location': 'Senate House, Floor 3'
+            }
+        )
+        self.stdout.write("Created / Updated Dean (Read-Only): dean / dean123")
+
+        # 14e. System Administrator
+        sys_admin_user = User.objects.filter(username='sys_admin').first()
+        if not sys_admin_user:
+            sys_admin_user = User.objects.create_superuser('sys_admin', 'sysadmin@nestora.edu', 'sysadmin123')
+        sys_admin_user.first_name = 'Arjun'
+        sys_admin_user.last_name = 'Mehta'
+        sys_admin_user.save()
+
+        UserProfile.objects.update_or_create(
+            user=sys_admin_user,
+            defaults={
+                'role': 'sys_admin',
+                'title': 'System Administrator',
+                'phone': '+44 20 7946 0955',
+                'department': 'University IT & Platform Engineering',
+                'office_location': 'Data Center Wing, Suite 14'
+            }
+        )
+        self.stdout.write("Created / Updated System Admin: sys_admin / sysadmin123")
+
+        # 14f. Student Account
         student_user = User.objects.filter(username='student').first()
         if not student_user:
             student_user = User.objects.create_user('student', 'amara.m@university.edu', 'student123')
@@ -861,5 +1007,16 @@ class Command(BaseCommand):
             }
         )
         self.stdout.write("Created / Updated Student User: student / student123")
+
+        # Seed sample Override record for Daniel's overridden assignment
+        daniel_rec = AllocationRecord.objects.filter(run=run_draft, student=daniel).first()
+        if daniel_rec:
+            Override.objects.create(
+                assignment=daniel_rec,
+                old_bed=seeded_beds.get('W-201A'),
+                new_bed=seeded_beds.get('W-102A'),
+                reason='Medical ground-floor step-free accommodation required per certified health endorsement.',
+                overridden_by=admin_user,
+            )
 
         self.stdout.write(self.style.SUCCESS("Successfully seeded comprehensive, well-structured Nestora PostgreSQL database!"))

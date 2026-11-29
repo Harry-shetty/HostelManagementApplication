@@ -183,6 +183,13 @@
                 </div>
             </div>
 
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+                <label for="reassign-override-reason" style="font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--forest); text-transform: uppercase;">
+                    MANDATORY OVERRIDE REASON
+                </label>
+                <textarea id="reassign-override-reason" rows="2" required placeholder="Document why this bed reassignment is being overridden (recorded in immutable Override & Audit log)..." style="width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; font-family: inherit;"></textarea>
+            </div>
+
             <label class="modal-check" style="display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 12.5px; cursor: pointer; color: var(--ink); line-height: 1.45;">
                 <input type="checkbox" id="reassign-constraint-check" checked style="width: 17px; height: 17px; accent-color: var(--forest); cursor: pointer; margin-top: 2px;">
                 <span>I have reviewed eligibility and room constraints.</span>
@@ -385,6 +392,17 @@
 
         const fromBed = document.getElementById('modal-from-bed').textContent;
         const targetBed = document.getElementById('modal-to-bed').textContent;
+        const reasonInput = document.getElementById('reassign-override-reason');
+        const reasonText = reasonInput ? reasonInput.value.trim() : '';
+        if (!reasonText) {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = 'Confirm reassignment';
+            }
+            alert('Please enter a mandatory override reason before confirming reassignment.');
+            if (reasonInput) reasonInput.focus();
+            return;
+        }
 
         fetch('{% url "api-bedmap-reassign" %}', {
             method: 'POST',
@@ -396,6 +414,8 @@
                 student_id: currentStudentId,
                 from_bed: fromBed,
                 target_bed: targetBed,
+                reason: reasonText,
+                drag_drop: window._pendingDragDrop || false,
                 constraint_checked: true,
                 run_id: '{{ active_run_id|default:"AR-2025-04" }}'
             })
@@ -634,9 +654,81 @@
         }
     });
 
-    // Initialize room details and live sync on page load
+    function initDragToReassign() {
+        // Make assigned student bed cards draggable from the room details panel
+        const panelBeds = document.getElementById('panel-beds-list');
+        if (panelBeds) {
+            const makeDraggable = () => {
+                panelBeds.querySelectorAll('.bed-person').forEach(card => {
+                    const letterEl = card.querySelector('.bed-letter.occupied');
+                    if (letterEl) {
+                        card.setAttribute('draggable', 'true');
+                        card.style.cursor = 'grab';
+                        card.title = 'Drag onto a vacant room tile on the floor map to reassign';
+                        card.ondragstart = (e) => {
+                            const letter = letterEl.textContent.trim();
+                            const fromBed = `Cedar · ${selectedRoomNumber}${letter}`;
+                            e.dataTransfer.setData('application/json', JSON.stringify({
+                                student_id: currentStudentId,
+                                from_bed: fromBed,
+                            }));
+                            e.dataTransfer.effectAllowed = 'move';
+                        };
+                    }
+                });
+            };
+            makeDraggable();
+            new MutationObserver(makeDraggable).observe(panelBeds, { childList: true, subtree: true });
+        }
+
+        // Make floor map room tiles drop targets for vacant beds
+        document.querySelectorAll('#rooms-grid .room-btn').forEach(btn => {
+            btn.addEventListener('dragover', (e) => {
+                const roomNo = btn.dataset.room;
+                const roomObj = roomsData[roomNo];
+                const hasVacant = roomObj && (roomObj.beds || []).some(b => b.status === 'available');
+                if (hasVacant) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    btn.style.outline = '2px dashed var(--lime)';
+                }
+            });
+            btn.addEventListener('dragleave', () => {
+                btn.style.outline = '';
+            });
+            btn.addEventListener('drop', (e) => {
+                e.preventDefault();
+                btn.style.outline = '';
+                const roomNo = btn.dataset.room;
+                const roomObj = roomsData[roomNo];
+                if (!roomObj) return;
+                const vacantBed = (roomObj.beds || []).find(b => b.status === 'available');
+                if (!vacantBed) {
+                    alert(`Room ${roomNo} has no vacant beds available.`);
+                    return;
+                }
+                let payload = {};
+                try {
+                    payload = JSON.parse(e.dataTransfer.getData('application/json') || '{}');
+                } catch (err) {}
+                const fromBed = payload.from_bed || currentAssignedBed || `Cedar · ${selectedRoomNumber}A`;
+                if (payload.student_id) currentStudentId = payload.student_id;
+                const targetBed = `Cedar · ${roomNo}${vacantBed.letter} · ${roomObj.room_type || 'Room'}`;
+
+                window._pendingDragDrop = true;
+                document.getElementById('modal-from-bed').textContent = fromBed;
+                document.getElementById('modal-to-bed').textContent = targetBed;
+                const reasonEl = document.getElementById('reassign-override-reason');
+                if (reasonEl) reasonEl.value = '';
+                document.getElementById('reassign-modal').style.display = 'grid';
+            });
+        });
+    }
+
+    // Initialize room details, drag-to-reassign, and live sync on page load
     document.addEventListener('DOMContentLoaded', function() {
         renderRoomDetails(selectedRoomNumber);
+        initDragToReassign();
         initBedmapLiveSocket();
     });
 </script>

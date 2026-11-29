@@ -144,6 +144,10 @@ class AuthenticationAndRoleSeparationTests(TestCase):
 
     def test_unique_bed_per_draft_constraint(self):
         from django.db import IntegrityError
+        from housing.models import Block, Room, Bed
+        block = Block.objects.create(hostel=self.hostel, name='North Block', code='NB-1')
+        room = Room.objects.create(hostel=self.hostel, block=block, room_number='C-101', floor_number=1, capacity=2)
+        bed = Bed.objects.create(room=room, bed_letter='A', status='available', is_accessible=True)
         student2 = Student.objects.create(
             name='Test Student 2',
             student_id='STU-999999'
@@ -152,15 +156,97 @@ class AuthenticationAndRoleSeparationTests(TestCase):
         AllocationRecord.objects.create(
             run=run,
             student=self.student_obj,
-            assigned_bed_label='Cedar · C-101A'
+            bed=bed,
         )
-        # UniqueConstraint prevents double-assignment at the database level
+        # UniqueConstraint prevents double-assignment of the same bed within a draft
         with self.assertRaises(IntegrityError):
             AllocationRecord.objects.create(
                 run=run,
                 student=student2,
-                assigned_bed_label='Cedar · C-101A'
+                bed=bed,
             )
+
+    def test_unique_student_per_draft_constraint(self):
+        from django.db import IntegrityError
+        from housing.models import Room, Bed
+        room = Room.objects.create(hostel=self.hostel, room_number='C-102', floor_number=1)
+        bed1 = Bed.objects.create(room=room, bed_letter='A')
+        bed2 = Bed.objects.create(room=room, bed_letter='B')
+        run = AllocationRun.objects.create(run_id='AR-TEST-02', title='Student Uniqueness Test')
+        AllocationRecord.objects.create(run=run, student=self.student_obj, bed=bed1)
+        # UniqueConstraint prevents assigning two beds to the same student within a draft
+        with self.assertRaises(IntegrityError):
+            AllocationRecord.objects.create(run=run, student=self.student_obj, bed=bed2)
+
+    def test_unique_student_per_cycle_and_multi_cycle(self):
+        from django.db import IntegrityError
+        from django.utils import timezone
+        from datetime import timedelta
+        from housing.models import AllocationCycle
+        now = timezone.now()
+        c1 = AllocationCycle.objects.create(cycle_id='CYC-T1', title='Cycle 1', window_open=now, window_close=now + timedelta(days=10))
+        c2 = AllocationCycle.objects.create(cycle_id='CYC-T2', title='Cycle 2', window_open=now, window_close=now + timedelta(days=20))
+        Application.objects.create(application_id='APP-C1', student=self.student_obj, cycle=c1)
+        # Student can apply in a second cycle
+        app2 = Application.objects.create(application_id='APP-C2', student=self.student_obj, cycle=c2)
+        self.assertEqual(app2.cycle, c2)
+        # Duplicate application in the same cycle is blocked at DB level
+        with self.assertRaises(IntegrityError):
+            Application.objects.create(application_id='APP-C1-DUP', student=self.student_obj, cycle=c1)
+
+    def test_governance_cannot_publish_without_approval_and_immutability(self):
+        from django.core.exceptions import ValidationError
+        from housing.models import AllocationApproval, Override, AuditLog
+        run = AllocationRun.objects.create(run_id='AR-GOV-01', title='Gov Test', status='draft')
+        rec = AllocationRecord.objects.create(run=run, student=self.student_obj, assigned_bed_label='Cedar · C-214A')
+
+        # Negative test: publishing without AllocationApproval MUST fail
+        run.status = 'published'
+        with self.assertRaises(ValidationError):
+            run.save()
+
+        # Reload draft, create approval, then publish succeeds
+        run.refresh_from_db()
+        AllocationApproval.objects.create(run=run, approved_by='Chief Warden', approver_role='Chief Warden', is_published=True)
+        run.status = 'published'
+        run.save()
+
+        # Immutability: published run and its records cannot be edited or deleted
+        run.title = 'Tampered Title'
+        with self.assertRaises(ValidationError):
+            run.save()
+        with self.assertRaises(ValidationError):
+            run.delete()
+
+        rec.assigned_bed_label = 'Tampered Bed'
+        with self.assertRaises(ValidationError):
+            rec.save()
+        with self.assertRaises(ValidationError):
+            rec.delete()
+
+        # Override requires non-empty reason and cannot target a published run
+        with self.assertRaises(ValidationError):
+            Override.objects.create(assignment=rec, reason='   ')
+        with self.assertRaises(ValidationError):
+            Override.objects.create(assignment=rec, reason='Valid reason on published run')
+
+        # AuditLog immutability: cannot update or delete
+        log = AuditLog.objects.create(action='Test audit event', actor='System', entity_type='AllocationRun', entity_id='AR-GOV-01')
+        log.action = 'Tampered'
+        with self.assertRaises(ValidationError):
+            log.save()
+        with self.assertRaises(ValidationError):
+            log.delete()
+
+    def test_six_role_rbac_dean_read_only(self):
+        dean_user = User.objects.create_user(username='dean_test', password='dean123', is_staff=True)
+        UserProfile.objects.create(user=dean_user, role='dean', title='Dean of Student Welfare')
+        self.client.login(username='dean_test', password='dean123')
+
+        # Dean can read analytics/admin overview
+        self.assertEqual(self.client.get(reverse('reports')).status_code, 200)
+        # Dean is forbidden from mutating POST endpoints
+        self.assertEqual(self.client.post(reverse('create-run'), {'title': 'Blocked'}).status_code, 403)
 
     def test_socketio_broadcasting(self):
         from housing.sockets import sio, broadcast_bed_update, broadcast_allocation_override, broadcast_notification

@@ -210,7 +210,7 @@ class AdminAppTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'Reporting &amp; analytics')
         self.assertContains(res, 'CAMPUS OCCUPANCY')
-        self.assertContains(res, 'Cedar House')
+        self.assertContains(res, 'Boys Hostel 1')
 
     def test_audit_view_renders_trail(self):
         self.client.login(username='admin', password='admin123')

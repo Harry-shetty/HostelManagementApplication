@@ -397,6 +397,39 @@ window.addEventListener('click', function(event) {
         closePublishModal();
     }
 });
+
+// Live Celery Progress Tracking (Polling + Socket.IO)
+(function initRunProgressTracking() {
+    const activeRunId = "{{ run.run_id|default:'' }}";
+    const initialProgress = Number("{{ run.progress_percent|default:100 }}");
+    if (!activeRunId) return;
+
+    if (typeof io !== 'undefined') {
+        try {
+            const socket = io();
+            socket.on('allocation_progress', function(payload) {
+                if (payload && payload.run_id === activeRunId && payload.progress_percent >= 100) {
+                    window.location.reload();
+                }
+            });
+        } catch (err) {}
+    }
+
+    if (initialProgress < 100) {
+        const pollUrl = "/admin-workspace/api/runs/" + encodeURIComponent(activeRunId) + "/progress/";
+        const timer = setInterval(async function() {
+            try {
+                const resp = await fetch(pollUrl);
+                if (!resp.ok) return;
+                const data = await resp.json();
+                if (data.progress_percent >= 100) {
+                    clearInterval(timer);
+                    window.location.reload();
+                }
+            } catch (e) {}
+        }, 2000);
+    }
+})();
 </script>
 {% endblock %}
 

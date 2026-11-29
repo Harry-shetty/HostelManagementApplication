@@ -5,7 +5,7 @@
 {% block topbar_title %}Student Profile · {{ student_name }}{% endblock %}
 
 {% block content %}
-<div class="page narrow">
+<div class="page" style="max-width: 1120px;">
     <div class="page-heading">
         <div>
             <span class="eyebrow">STUDENT PORTAL &middot; ACCOUNT SETTINGS</span>
@@ -13,6 +13,11 @@
             <p>Keep your personal records, contact information, and housing preferences up to date.</p>
         </div>
         <div class="heading-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            {% if selected_hostel %}
+            <a href="#student-bedmap" class="btn btn-secondary">
+                {% icon 'bed' 16 %} View bed map
+            </a>
+            {% endif %}
             <a href="{% url 'application' %}" class="btn btn-secondary">
                 {% icon 'file' 16 %} View application
             </a>
@@ -154,6 +159,220 @@
             </div>
         </div>
     </form>
+
+    {% if selected_hostel %}
+    <!-- Read-Only Hostel Bed Map Section -->
+    <section id="student-bedmap" class="panel" style="margin-top: 28px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px;">
+            <div>
+                <span class="eyebrow">CAMPUS INVENTORY &middot; VIEW ONLY</span>
+                <h2 style="margin: 4px 0 4px; font-size: 20px;">Hostel bed map</h2>
+                <p style="margin: 0; font-size: 13px; color: var(--muted);">
+                    Browse room layouts and live bed availability. Student identities are hidden for privacy.
+                    {% if student_bed %}
+                    Your assigned bed is highlighted: <strong>{{ student_bed.room.hostel.name }} · {{ student_bed.room.room_number }}{{ student_bed.bed_letter }}</strong>.
+                    {% endif %}
+                </p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span class="tag" style="background: var(--soft); color: var(--forest); font-weight: 600;">
+                    {% icon 'shield' 13 %} Read-only view
+                </span>
+                {% if bedmap_hostels|length > 1 %}
+                <select id="student-hostel-select" aria-label="Select hostel"
+                        onchange="window.location.href='?hostel=' + encodeURIComponent(this.value) + '#student-bedmap'"
+                        style="min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); font-size: 13px; font-weight: 600;">
+                    {% for h in bedmap_hostels %}
+                    <option value="{{ h.slug }}" {% if h.id == selected_hostel.id %}selected{% endif %}>{{ h.name }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+                {% if bedmap_floors %}
+                <select id="student-floor-select" aria-label="Select floor"
+                        onchange="studentChangeFloor(this.value)"
+                        style="min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); font-size: 13px; font-weight: 600;">
+                    {% for fl in bedmap_floors %}
+                    <option value="{{ fl }}" {% if fl == selected_floor %}selected{% endif %}>{{ fl }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="bed-summary" style="margin-bottom: 18px;">
+            <span><i class="available"></i> Available <b>{{ bed_counts.available }}</b></span>
+            <span><i class="occupied"></i> Occupied <b>{{ bed_counts.occupied }}</b></span>
+            <span><i class="reserved"></i> Reserved <b>{{ bed_counts.reserved }}</b></span>
+            <span><i class="accessible"></i> Accessible <b>{{ bed_counts.accessible }}</b></span>
+            {% if student_bed %}
+            <span><i style="background: var(--lime); border: 1px solid var(--forest);"></i> Your Bed</span>
+            {% endif %}
+            <small>{{ bed_counts.total }} beds &middot; <span id="student-floor-label">{{ selected_floor }}</span></small>
+        </div>
+
+        <div class="map-layout">
+            <section class="floor-panel">
+                <div class="floor-header">
+                    <div>
+                        <h3 style="margin: 0; font-size: 16px;">{{ selected_hostel.name }} &middot; <span id="student-floor-title">{{ selected_floor }}</span></h3>
+                        <p style="margin: 2px 0 0; font-size: 12px; color: var(--muted);">Click any room to inspect its bed status</p>
+                    </div>
+                    <span style="font-size: 12px; color: var(--muted);">View only</span>
+                </div>
+
+                <div class="floor-map">
+                    <div class="corridor-label">RESIDENTIAL CORRIDOR</div>
+                    <div class="room-grid" id="student-rooms-grid">
+                        {% for room in bedmap_rooms %}
+                        <button type="button"
+                                class="room-btn {% if initial_room and room.room_number == initial_room.room_number %}selected{% endif %}"
+                                data-room="{{ room.room_number }}"
+                                data-floor="{{ room.floor }}"
+                                style="{% if room.floor != selected_floor %}display: none;{% endif %}"
+                                onclick="studentSelectRoom(this)">
+                            <span>
+                                <strong>{{ room.room_number }}</strong>
+                                <small>{{ room.room_type }} room</small>
+                            </span>
+                            <div>
+                                {% for bed in room.beds.all %}
+                                <i class="{% if student_bed and bed.id == student_bed.id %}available{% else %}{{ bed.status }}{% endif %}"
+                                   style="{% if student_bed and bed.id == student_bed.id %}background: var(--lime); color: var(--forest-dark); border: 1px solid var(--forest); font-weight: 800;{% endif %}"
+                                   title="Bed {{ bed.bed_letter }}: {% if student_bed and bed.id == student_bed.id %}Your Bed{% else %}{{ bed.status|title }}{% endif %}">
+                                    {{ bed.bed_letter }}
+                                </i>
+                                {% endfor %}
+                            </div>
+                        </button>
+                        {% empty %}
+                        <p style="grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 24px 0;">
+                            No rooms configured for this hostel yet.
+                        </p>
+                        {% endfor %}
+                    </div>
+
+                    <div class="map-utilities">
+                        <span>STAIRS</span>
+                        <span>LOUNGE</span>
+                        <span>LIFT</span>
+                        <span>LAUNDRY</span>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="room-panel">
+                <div class="room-panel-head">
+                    <div>
+                        <span class="eyebrow">ROOM DETAILS (READ-ONLY)</span>
+                        <h3 id="student-panel-room-number" style="margin: 4px 0 2px; font-size: 20px;">
+                            {% if initial_room %}{{ initial_room.room_number }}{% else %}—{% endif %}
+                        </h3>
+                        <p id="student-panel-room-meta" style="margin: 0; font-size: 12px; color: var(--muted);">
+                            {% if initial_room %}{{ initial_room.floor }} &middot; {{ initial_room.wing }} &middot; {{ initial_room.room_type }}{% else %}Select a room{% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="room-meta">
+                    <span>
+                        <small>GENDER</small>
+                        <strong id="student-panel-room-gender">{% if initial_room %}{{ initial_room.gender }}{% else %}—{% endif %}</strong>
+                    </span>
+                    <span>
+                        <small>ACCESS</small>
+                        <strong id="student-panel-room-access">{% if initial_room %}{{ initial_room.access_type }}{% else %}—{% endif %}</strong>
+                    </span>
+                </div>
+
+                <div class="beds" id="student-panel-beds-list">
+                    <h4 style="margin: 0 0 10px; font-size: 13px;">Bed status</h4>
+                </div>
+
+                <div class="constraint-ok" style="margin-top: 14px;">
+                    {% icon 'shield' %}
+                    <p style="margin: 0; font-size: 12px;">
+                        <strong>View-only campus map</strong><br>
+                        Need a room change? Use the <a href="{% url 'hostel-change' %}" style="color: var(--forest); font-weight: 600;">Hostel Change</a> request form.
+                    </p>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <script>
+    (function() {
+        const roomsData = {{ bedmap_rooms_json|safe }};
+
+        function renderStudentRoomDetails(roomNum) {
+            const room = roomsData[roomNum];
+            if (!room) return;
+
+            document.getElementById('student-panel-room-number').textContent = room.room_number;
+            document.getElementById('student-panel-room-meta').textContent =
+                room.floor + ' · ' + room.wing + ' · ' + room.room_type;
+            document.getElementById('student-panel-room-gender').textContent = room.gender;
+            document.getElementById('student-panel-room-access').textContent =
+                room.is_accessible ? 'Wheelchair Accessible' : room.access_type;
+
+            const list = document.getElementById('student-panel-beds-list');
+            list.innerHTML = '<h4 style="margin: 0 0 10px; font-size: 13px;">Bed status</h4>';
+
+            room.beds.forEach(function(bed) {
+                const row = document.createElement('div');
+                row.className = 'bed-person';
+
+                const badgeClass = bed.is_mine
+                    ? 'tag tag-success'
+                    : (bed.status === 'available' ? 'tag' : 'tag tag-info');
+                const labelText = bed.is_mine
+                    ? 'Your Assigned Bed'
+                    : (bed.status.charAt(0).toUpperCase() + bed.status.slice(1));
+                const subText = bed.is_accessible ? 'Accessible bed' : 'Standard bed';
+                const tagText = bed.is_mine ? 'Yours' : (bed.status === 'available' ? 'Open' : bed.status.charAt(0).toUpperCase() + bed.status.slice(1));
+
+                const letterStyle = bed.is_mine
+                    ? 'background: var(--lime); color: var(--forest-dark); border: 1px solid var(--forest);'
+                    : '';
+
+                row.innerHTML =
+                    '<span class="bed-letter ' + bed.status + '" style="' + letterStyle + '">' + bed.letter + '</span>' +
+                    '<p><strong>' + labelText + '</strong><small>' + subText + '</small></p>' +
+                    '<span class="' + badgeClass + '">' + tagText + '</span>';
+                list.appendChild(row);
+            });
+        }
+
+        window.studentSelectRoom = function(btn) {
+            document.querySelectorAll('#student-rooms-grid .room-btn').forEach(function(el) {
+                el.classList.remove('selected');
+            });
+            btn.classList.add('selected');
+            renderStudentRoomDetails(btn.getAttribute('data-room'));
+        };
+
+        window.studentChangeFloor = function(floorName) {
+            document.getElementById('student-floor-title').textContent = floorName;
+            document.getElementById('student-floor-label').textContent = floorName;
+            let firstVisible = null;
+            document.querySelectorAll('#student-rooms-grid .room-btn').forEach(function(btn) {
+                const matches = btn.getAttribute('data-floor') === floorName;
+                btn.style.display = matches ? '' : 'none';
+                btn.classList.remove('selected');
+                if (matches && !firstVisible) firstVisible = btn;
+            });
+            if (firstVisible) {
+                firstVisible.classList.add('selected');
+                renderStudentRoomDetails(firstVisible.getAttribute('data-room'));
+            }
+        };
+
+        const initialBtn = document.querySelector('#student-rooms-grid .room-btn.selected');
+        if (initialBtn) {
+            renderStudentRoomDetails(initialBtn.getAttribute('data-room'));
+        }
+    })();
+    </script>
+    {% endif %}
 </div>
 {% endblock %}
 

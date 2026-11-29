@@ -1,0 +1,447 @@
+/* ============================================================================
+   NESTORA DESIGN SYSTEM v2 — Operate / Editorial Craft Layer
+   Synthesizing:
+     - Taste Skill (editorial rhythm, real photography zoom, equal edges)
+     - Impeccable (Operate-mode precision, browser surfaces, elevation discipline)
+     - Emil Kowalski (custom easing, tactile press, hover gating, reduced motion)
+   ============================================================================ */
+
+:root {
+  /* Custom Motion Curves (Emil Kowalski) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Refined Palette — Warm Ivory + Deep Pine + Electric Lime (Restrained Accent) */
+  --forest: #144535;
+  --forest-dark: #0c2b21;
+  --lime: #c8f169;
+  --lime-hover: #d3f67e;
+  --lime-soft: #eefad0;
+  --ivory: #f6f5f0;
+  --surface-subtle: #efefe9;
+  --white: #ffffff;
+  --charcoal: #18221d;
+  --muted: #566860;
+  --line: #dde2dc;
+  --line-strong: #c8d1c8;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Disciplined Radii (12-14px cards, 10px controls, 999px pills) */
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-theme="dark"] {
+  --forest: #1f634d;
+  --forest-dark: #07120e;
+  --ivory: #0a130f;
+  --surface-subtle: #112019;
+  --white: #101e18;
+  --charcoal: #e8f1ec;
+  --muted: #8ea69a;
+  --line: #1d3328;
+  --line-strong: #2a4738;
+}
+
+/* ----------------------------------------------------------------------------
+   1. Browser Surfaces (Impeccable Craft Floor)
+   ---------------------------------------------------------------------------- */
+::selection {
+  background: rgba(200, 241, 105, 0.45);
+  color: #0c2b21;
+}
+
+[data-theme="dark"] ::selection {
+  background: rgba(200, 241, 105, 0.28);
+  color: #f3faf6;
+}
+
+input, textarea {
+  caret-color: var(--forest);
+}
+
+[data-theme="dark"] input,
+[data-theme="dark"] textarea {
+  caret-color: var(--lime);
+}
+
+a {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+[data-theme="dark"] :focus-visible {
+  outline-color: var(--lime);
+}
+
+/* Tabular numerals across all data, tables, KPIs, prices, and codes */
+table, td, th, code, .stat-card strong, .kpi-metric-card strong,
+.run-metrics strong, .hcr-card-price, .hcr-item-price, .hcr-net-value,
+.deadline strong, .discover-foot strong {
+  font-variant-numeric: tabular-nums;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+}
+
+[data-theme="dark"] code {
+  background: #152820;
+  border-color: #233f32;
+  color: var(--lime);
+}
+
+/* ----------------------------------------------------------------------------
+   2. Typography Discipline (Operate Mode Fixed Scale, Balanced Headings)
+   ---------------------------------------------------------------------------- */
+h1, h2, h3, h4 {
+  font-family: var(--font-sans);
+  text-wrap: balance;
+  color: var(--charcoal);
+}
+
+h1 {
+  font-size: 2rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+p {
+  max-width: 72ch;
+  color: var(--muted);
+}
+
+.eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ----------------------------------------------------------------------------
+   3. Elevation Discipline — Border OR Shadow, Never Ghost Cards
+   ---------------------------------------------------------------------------- */
+.panel, .card, .stat-card, .dash-card, .detail-card, .match-card,
+.form-card, .bedmap-panel, .confirmation, .help-card, .filter-bar,
+.filter-card, .deadline, .quiz-card, .next-steps, .kpi-metric-card,
+.run-metrics, .floor-panel, .room-panel, .workflow {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(12, 43, 33, 0.04);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms var(--ease-out);
+}
+
+/* Remove distracting continuous/page-load animations on Operate screens */
+.sidebar {
+  animation: none !important;
+  height: 72px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+}
+
+.app main {
+  padding-top: 72px;
+}
+
+.hero-icon {
+  animation: none !important;
+  transform: none;
+}
+
+.page-transition {
+  animation: none;
+}
+
+/* ----------------------------------------------------------------------------
+   4. Tactile Press Feedback & Interruptible Motion (Emil Kowalski)
+   ---------------------------------------------------------------------------- */
+.btn, button.btn, a.btn, .nav-item, .dropdown-link, .role-btn, .demo-btn,
+.option-list button, .hcr-select-card, .room-grid button {
+  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.btn:active:not(:disabled),
+button.btn:active:not(:disabled),
+a.btn:active,
+.role-btn:active,
+.demo-btn:active,
+.hcr-select-card:active {
+  transform: scale(0.97);
+}
+
+.btn {
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.btn-primary {
+  background: var(--forest);
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+
+.btn-secondary {
+  background: var(--white);
+  color: var(--charcoal);
+  border: 1px solid var(--line-strong);
+}
+
+/* Origin-aware Dropdowns (never scale(0), snappy 180ms ease-out) */
+.nav-dropdown-menu {
+  transform-origin: top center;
+  transform: translateX(-50%) scale(0.96) translateY(4px);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(12, 43, 33, 0.14);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), visibility 180ms;
+}
+
+.nav-dropdown:hover .nav-dropdown-menu,
+.nav-dropdown:focus-within .nav-dropdown-menu,
+.nav-dropdown.open .nav-dropdown-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) scale(1) translateY(0);
+}
+
+/* Modals stay centered, enter from scale(0.96) */
+.modal {
+  transform-origin: center;
+  border-radius: 16px;
+}
+
+/* ----------------------------------------------------------------------------
+   5. Hover Gating (Fine Pointer Only — Zero Sticky Touch Hovers)
+   ---------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  .hostel-card:hover,
+  .discover-card:hover,
+  .match-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--forest);
+  }
+
+  [data-theme="dark"] .hostel-card:hover,
+  [data-theme="dark"] .discover-card:hover,
+  [data-theme="dark"] .match-card:hover {
+    border-color: var(--lime);
+  }
+
+  .hostel-card img,
+  .discover-card img {
+    transition: transform 280ms var(--ease-out);
+  }
+
+  .hostel-card:hover img,
+  .discover-card:hover img {
+    transform: scale(1.025);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--forest-dark);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--forest);
+    background: var(--surface-subtle);
+  }
+
+  .stat-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--line-strong);
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   6. Consistent Form Controls & Operate-Mode Data Tables
+   ---------------------------------------------------------------------------- */
+.op-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.op-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.op-field label {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--charcoal);
+}
+
+.op-field input[type="text"],
+.op-field input[type="number"],
+.op-field input[type="datetime-local"],
+.op-field input[type="email"],
+.op-field input[type="file"],
+.op-field select,
+.op-field textarea,
+.panel input[type="text"],
+.panel input[type="number"],
+.panel input[type="datetime-local"],
+.panel select,
+.panel textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--white);
+  color: var(--charcoal);
+  font-size: 0.875rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.panel input:focus,
+.panel select:focus,
+.panel textarea:focus {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 3px rgba(20, 69, 53, 0.12);
+  outline: none;
+}
+
+[data-theme="dark"] .panel input:focus,
+[data-theme="dark"] .panel select:focus,
+[data-theme="dark"] .panel textarea:focus {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 3px rgba(200, 241, 105, 0.16);
+}
+
+/* Clean full-border alert banners (no side-stripe bars per Impeccable) */
+.op-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.op-alert.op-alert-success {
+  background: #edf7f0;
+  border-color: #b7dfc4;
+  color: #12402b;
+}
+
+.op-alert.op-alert-error {
+  background: #fdf2f2;
+  border-color: #f3c4c4;
+  color: #8f1d1d;
+}
+
+[data-theme="dark"] .op-alert.op-alert-success {
+  background: #12291d;
+  border-color: #244e38;
+  color: #c8f1d8;
+}
+
+[data-theme="dark"] .op-alert.op-alert-error {
+  background: #2b1414;
+  border-color: #5c2525;
+  color: #fecaca;
+}
+
+/* Crisp Operate Data Tables */
+.op-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.op-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.op-table-wrap th {
+  text-align: left;
+  padding: 11px 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
+}
+
+.op-table-wrap td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.op-table-wrap tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .op-table-wrap tbody tr:hover td {
+    background: var(--surface-subtle);
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   7. Reduced Motion (Gentler Opacity-Only Variants, Never Broken)
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn:active,
+  .hostel-card:hover,
+  .discover-card:hover,
+  .hostel-card:hover img,
+  .discover-card:hover img {
+    transform: none !important;
+  }
+}

@@ -214,9 +214,17 @@
             <h1>Your compatibility matches</h1>
             <p>Based on the preferences you chose. Only compatibility themes are shown.</p>
         </div>
-        <button class="btn btn-secondary" type="button" onclick="startQuiz()">
-            Update preferences
-        </button>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-secondary" type="button" onclick="startQuiz()">
+                Update preferences
+            </button>
+            <form method="POST" action="{% url 'withdraw-roommate-consent' %}" onsubmit="return confirm('Permanently delete your encrypted lifestyle questionnaire answers and withdraw matching consent?');">
+                {% csrf_token %}
+                <button class="btn btn-secondary" type="submit" style="color: #dc2626;">
+                    Withdraw consent &amp; delete data
+                </button>
+            </form>
+        </div>
     </div>
 
     <div class="match-summary" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">

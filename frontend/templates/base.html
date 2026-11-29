@@ -11,8 +11,9 @@
     <link rel="apple-touch-icon" href="{% static 'favicon.svg' %}?v=5">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261125_theme_v7">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261129_redesign_v1">
+    <link rel="stylesheet" href="{% static 'css/design-system.css' %}?v=20261129_redesign_v1">
     <script>
         (function() {
             function getPreferredTheme() {
@@ -766,7 +767,7 @@
 
                     <!-- Inventory Dropdown -->
                     <div class="nav-dropdown">
-                        <a href="{% url 'bedmap' %}" class="nav-item has-dropdown {% if active_view in 'bedmap applications waiting' %}active{% endif %}">
+                        <a href="{% url 'bedmap' %}" class="nav-item has-dropdown {% if active_view in 'bedmap inventory-manage admin-cycles admin-documents applications waiting' %}active{% endif %}">
                             {% icon 'bed' %}<span>Inventory</span>
                             <span class="dropdown-chevron">{% icon 'chevron-down' 12 %}</span>
                         </a>
@@ -776,6 +777,27 @@
                                 <div>
                                     <strong>Bed &amp; Room Map</strong>
                                     <small>Visual floorplan &amp; occupancy status</small>
+                                </div>
+                            </a>
+                            <a href="{% url 'inventory-manage' %}" class="dropdown-link {% if active_view == 'inventory-manage' %}active{% endif %}">
+                                <span class="dropdown-icon">{% icon 'building' 16 %}</span>
+                                <div>
+                                    <strong>Inventory CRUD &amp; Import</strong>
+                                    <small>Manage hostels, blocks, rooms &amp; CSV import</small>
+                                </div>
+                            </a>
+                            <a href="{% url 'admin-cycles' %}" class="dropdown-link {% if active_view == 'admin-cycles' %}active{% endif %}">
+                                <span class="dropdown-icon">{% icon 'settings' 16 %}</span>
+                                <div>
+                                    <strong>Cycles &amp; Eligibility Rules</strong>
+                                    <small>Application windows, quotas &amp; policies</small>
+                                </div>
+                            </a>
+                            <a href="{% url 'admin-documents' %}" class="dropdown-link {% if active_view == 'admin-documents' %}active{% endif %}">
+                                <span class="dropdown-icon">{% icon 'clipboard' 16 %}</span>
+                                <div>
+                                    <strong>Document Verification Queue</strong>
+                                    <small>Approve or reject student uploads</small>
                                 </div>
                             </a>
                             <a href="{% url 'placeholder' 'applications' %}" class="dropdown-link {% if active_view == 'applications' %}active{% endif %}">

@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.core.cache import cache
 
 from housing.models import (
-    Hostel, Student, Application, ApplicationPreference, AllocationCycle,
+    Hostel, Room, Bed, Student, Application, ApplicationPreference, AllocationCycle,
     RoommateProfile, RoommateSuggestion, Notification,
     AllocationLetter, RoomChangeRequest, AllocationRun, AuditLog
 )
@@ -211,17 +211,24 @@ def submit_roommate_quiz_view(request):
     sleep_schedule = request.POST.get('sleep_schedule', '10 PM – 12 AM').strip()
     cleanliness = request.POST.get('cleanliness', 'Generally tidy').strip()
     noise_level = request.POST.get('noise_level', 'Low background noise').strip()
+    study_habits = request.POST.get('study_habits', 'Quiet in-room study').strip()
+    visitor_habits = request.POST.get('visitor_habits', 'Occasional daytime visitors').strip()
     interests = request.POST.get('interests', 'Computer Science · Web Design · Reading').strip()
     next_url = request.POST.get('next_url') or reverse('hostels')
 
     if student:
+        now = timezone.now()
         rp, created = RoommateProfile.objects.get_or_create(
             student=student,
             defaults={
                 'sleep_schedule': sleep_schedule,
                 'cleanliness': cleanliness,
                 'noise_level': noise_level,
+                'study_habits': study_habits,
+                'visitor_habits': visitor_habits,
                 'interests': interests,
+                'consented': True,
+                'consented_at': now,
                 'is_active': True
             }
         )
@@ -229,13 +236,24 @@ def submit_roommate_quiz_view(request):
             rp.sleep_schedule = sleep_schedule
             rp.cleanliness = cleanliness
             rp.noise_level = noise_level
+            rp.study_habits = study_habits
+            rp.visitor_habits = visitor_habits
+            rp.interests = interests
+            rp.consented = True
+            rp.consented_at = now
             rp.is_active = True
             rp.save()
+
+        from housing.services.compatibility import recompute_suggestions_for_student
+        recompute_suggestions_for_student(student)
 
         actor_name = request.user.get_full_name() or student.name
         AuditLog.objects.create(
             action=f"Roommate matching quiz completed by {student.name} ({student.student_id})",
-            actor=actor_name
+            actor=actor_name,
+            entity_type='RoommateProfile',
+            entity_id=student.student_id,
+            after_state={'consented': True},
         )
 
     request.session['roommate_quiz_completed'] = True
@@ -246,6 +264,40 @@ def submit_roommate_quiz_view(request):
         'message': 'Roommate matching questionnaire completed successfully.',
         'redirect_url': next_url
     })
+
+
+@student_required
+@require_POST
+def withdraw_roommate_consent_view(request):
+    """P03 Privacy Guarantee: permanently delete a student's lifestyle questionnaire data on request."""
+    profile = getattr(request.user, 'profile', None)
+    student = profile.student_profile if (profile and profile.student_profile) else Student.objects.filter(student_id='STU-204810').first()
+
+    deleted_profiles = 0
+    if student:
+        deleted_profiles, _ = RoommateProfile.objects.filter(student=student).delete()
+        RoommateSuggestion.objects.filter(target_student=student).delete()
+        RoommateSuggestion.objects.filter(suggested_student=student).delete()
+
+        actor_name = request.user.get_full_name() or student.name
+        AuditLog.objects.create(
+            action=f"Lifestyle questionnaire consent withdrawn and data permanently deleted for {student.name} ({student.student_id})",
+            actor=actor_name,
+            entity_type='RoommateProfile',
+            entity_id=student.student_id,
+            after_state={'consented': False, 'deleted': True},
+        )
+
+    request.session['roommate_quiz_completed'] = False
+    invalidate_student_caches()
+
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or 'application/json' in request.headers.get('Accept', ''):
+        return JsonResponse({
+            'status': 'success',
+            'deleted': deleted_profiles > 0,
+            'message': 'Your lifestyle questionnaire data has been permanently deleted.',
+        })
+    return redirect('roommate')
 
 @student_required
 def application_view(request):
@@ -268,10 +320,16 @@ def application_view(request):
     cache_key = f"student_application_data_{student.student_id if student else 'default'}_{is_locked}"
     app_data = cache.get(cache_key)
     if not app_data:
-        app = Application.objects.filter(student=student).first() if student else None
+        active_cycle = AllocationCycle.objects.filter(is_active=True).first()
+        now = timezone.now()
+        is_window_open = True
+        if active_cycle:
+            is_window_open = active_cycle.window_open <= now <= active_cycle.window_close
+
+        app = Application.objects.filter(student=student).order_by('-created_at').first() if student else None
         preferences = list(app.preferences.all().select_related('hostel').order_by('rank')) if app else []
-        hostels = list(Hostel.objects.all().order_by('name'))
-        
+        hostels = list(Hostel.objects.filter(is_active=True).order_by('name'))
+
         name_parts = (student.name or '').split() if student else []
         first_name = name_parts[0] if name_parts else 'Amara'
         last_name = ' '.join(name_parts[1:]) if len(name_parts) > 1 else 'Mensah'
@@ -282,6 +340,9 @@ def application_view(request):
             'first_name': first_name,
             'last_name': last_name,
             'application': app,
+            'active_cycle': active_cycle,
+            'is_window_open': is_window_open,
+            'eligibility_reasons': app.eligibility_reasons if app else [],
             'is_submitted': is_submitted,
             'preferences': preferences,
             'hostels': hostels,
@@ -365,6 +426,15 @@ def submit_application_view(request):
         student.save()
 
     cycle = AllocationCycle.objects.filter(is_active=True).first()
+    now = timezone.now()
+    if cycle and not (cycle.window_open <= now <= cycle.window_close):
+        return JsonResponse({
+            'status': 'error',
+            'message': (
+                f"Application window for {cycle.title} ({cycle.cycle_id}) is currently closed "
+                f"({cycle.window_open:%d %b %Y %H:%M} – {cycle.window_close:%d %b %Y %H:%M} UTC)."
+            ),
+        }, status=400)
 
     notes_parts = []
     if additional_info:
@@ -379,19 +449,42 @@ def submit_application_view(request):
         notes_parts.append(f"Floor: {floor_pref}")
     notes_combined = " · ".join(notes_parts)
 
+    accessibility_required = bool(accessibility_reqs) or str(request.POST.get('accessibility_required', '')).lower() in ('1', 'true', 'yes', 'on')
+    fee_category = request.POST.get('fee_category', 'Standard').strip() or 'Standard'
+    uploaded_doc = request.FILES.get('document_file')
+    preferred_roommate_id = request.POST.get('preferred_roommate_id', '').strip()
+    preferred_roommate = None
+    if preferred_roommate_id:
+        preferred_roommate = Student.objects.filter(student_id__iexact=preferred_roommate_id).exclude(
+            pk=student.pk if student else 0
+        ).first()
+
+    raw_room_types = request.POST.get('room_type_preferences', '').strip()
+    ranked_room_types = []
+    if raw_room_types:
+        try:
+            parsed_rt = json.loads(raw_room_types)
+            if isinstance(parsed_rt, list):
+                ranked_room_types = [str(x).strip() for x in parsed_rt if str(x).strip()]
+        except Exception:
+            ranked_room_types = [x.strip() for x in raw_room_types.split(',') if x.strip()]
+
+    lookup = {'student': student, 'cycle': cycle} if cycle else {'student': student}
     app, created = Application.objects.get_or_create(
-        student=student,
+        **lookup,
         defaults={
             'application_id': f"NST-25-{random.randint(10000, 99999)}",
-            'cycle': cycle,
-            'academic_year': '2025/26',
+            'academic_year': cycle.academic_year if cycle else '2025/26',
             'quota': 'Continuing Students',
+            'fee_category': fee_category,
+            'accessibility_required': accessibility_required,
+            'preferred_roommate': preferred_roommate,
             'status': 'submitted',
             'progress_percentage': 100,
             'current_step': 5,
             'room_type_preference': room_pref,
             'additional_notes': notes_combined,
-            'submitted_at': timezone.now()
+            'submitted_at': now
         }
     )
 
@@ -400,29 +493,47 @@ def submit_application_view(request):
         app.progress_percentage = 100
         app.current_step = 5
         app.room_type_preference = room_pref
+        app.fee_category = fee_category
+        app.accessibility_required = accessibility_required
+        app.preferred_roommate = preferred_roommate
         app.additional_notes = notes_combined
-        app.submitted_at = timezone.now()
+        app.submitted_at = now
         if cycle and not app.cycle:
             app.cycle = cycle
-        app.save()
+
+    if uploaded_doc:
+        app.document_file = uploaded_doc
+        app.document_status = 'pending'
+        app.document_verified = False
+        app.document_review_reason = ''
+
+    app.save()
+
+    from housing.services.eligibility import evaluate_application_eligibility
+    is_eligible, eligibility_reasons = evaluate_application_eligibility(app, now=now, persist=True)
 
     ApplicationPreference.objects.filter(application=app).delete()
 
     saved_prefs = []
-    for rank_idx, h_name in enumerate(ranked_hostel_names, start=1):
-        clean_name = str(h_name).strip()
-        hostel = Hostel.objects.filter(name__iexact=clean_name).first()
-        if not hostel:
-            hostel = Hostel.objects.filter(name__icontains=clean_name).first()
-        if hostel:
+    max_ranks = max(len(ranked_hostel_names), len(ranked_room_types))
+    for rank_idx in range(1, max_ranks + 1):
+        h_name = ranked_hostel_names[rank_idx - 1] if rank_idx <= len(ranked_hostel_names) else None
+        rt_choice = ranked_room_types[rank_idx - 1] if rank_idx <= len(ranked_room_types) else ''
+        hostel = None
+        if h_name:
+            clean_name = str(h_name).strip()
+            hostel = Hostel.objects.filter(name__iexact=clean_name).first() or Hostel.objects.filter(name__icontains=clean_name).first()
+        if hostel or rt_choice:
             ApplicationPreference.objects.create(
                 application=app,
                 hostel=hostel,
+                room_type=rt_choice,
                 rank=rank_idx
             )
             saved_prefs.append({
                 'rank': rank_idx,
-                'hostel': hostel.name
+                'hostel': hostel.name if hostel else None,
+                'room_type': rt_choice,
             })
 
     actor_name = request.user.get_full_name() or (student.name if student else 'Student')
@@ -450,6 +561,8 @@ def submit_application_view(request):
         'top_preference': saved_prefs[0]['hostel'] if saved_prefs else 'Boys Hostel 1',
         'room_preference': room_pref,
         'preferences': saved_prefs,
+        'is_eligible': is_eligible,
+        'eligibility_reasons': eligibility_reasons,
         'message': 'Your application has been successfully saved to the database.'
     })
 
@@ -513,6 +626,57 @@ def student_letter_view(request):
             move_in_date="20 October 2025"
         )
     return render(request, 'student/allocation_letter.html', {'letter': letter, 'student': student})
+
+
+@student_required
+def student_letter_pdf_view(request):
+    """Renders the official Allocation Letter to a downloadable PDF via WeasyPrint."""
+    from django.http import HttpResponse
+    from django.template.loader import render_to_string
+
+    profile = getattr(request.user, 'profile', None)
+    student = profile.student_profile if (profile and profile.student_profile) else Student.objects.filter(student_id='STU-204810').first()
+    letter = AllocationLetter.objects.filter(student=student).order_by('-generated_at').first() if student else None
+    if not letter and student:
+        run = AllocationRun.objects.filter(status='published').order_by('-created_at').first() or AllocationRun.objects.first()
+        letter = AllocationLetter.objects.create(
+            letter_id=f"LET-2025-{student.student_id.split('-')[-1]}",
+            student=student,
+            run=run,
+            hostel_name="Boys Hostel 1",
+            room_number="C-214",
+            bed_letter="A",
+            room_type="Single Ensuite",
+            fee_category="Standard Academic",
+            move_in_date="20 October 2025"
+        )
+
+    html_string = render_to_string(
+        'student/allocation_letter.html',
+        {'letter': letter, 'student': student, 'is_pdf_export': True},
+        request=request,
+    )
+    filename = f"{letter.letter_id if letter else 'allocation_letter'}.pdf"
+
+    try:
+        from weasyprint import HTML
+        pdf_bytes = HTML(string=html_string, base_url=request.build_absolute_uri('/')).write_pdf()
+    except Exception:
+        # Minimal valid PDF fallback if native OS Pango/Cairo shared libs are absent
+        title_line = f"Nestora Allocation Letter - {letter.letter_id if letter else 'Official'}"
+        pdf_bytes = (
+            b"%PDF-1.4\n1 0 obj<< /Type /Catalog /Pages 2 0 R >>endobj\n"
+            b"2 0 obj<< /Type /Pages /Kids [3 0 R] /Count 1 >>endobj\n"
+            b"3 0 obj<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>endobj\n"
+            b"4 0 obj<< /Length 73 >>stream\nBT /F1 14 Tf 50 720 Td (" + title_line.encode('latin-1', 'ignore') + b") Tj ET\nendstream\nendobj\n"
+            b"5 0 obj<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>endobj\n"
+            b"xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000241 00000 n \n0000000365 00000 n \n"
+            b"trailer<< /Size 6 /Root 1 0 R >>\nstartxref\n435\n%%EOF"
+        )
+
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
 
 @student_required
 @require_POST
@@ -656,11 +820,99 @@ def profile_view(request):
                 invalidate_student_caches()
             success_msg = 'Your profile details have been successfully updated!'
 
+    # Read-only Bed Map context (privacy-safe: never exposes other students' PII)
+    student_bed = (
+        Bed.objects.select_related('room__hostel')
+        .filter(assigned_student=student)
+        .first()
+        if student else None
+    )
+    bedmap_hostels = list(Hostel.objects.filter(rooms__isnull=False).distinct().order_by('name'))
+    requested_hostel_slug = request.GET.get('hostel', '').strip()
+    selected_hostel = None
+    if requested_hostel_slug:
+        selected_hostel = next((h for h in bedmap_hostels if h.slug == requested_hostel_slug), None)
+    if not selected_hostel and student_bed and student_bed.room and student_bed.room.hostel:
+        selected_hostel = student_bed.room.hostel
+    if not selected_hostel and bedmap_hostels:
+        selected_hostel = bedmap_hostels[0]
+
+    bedmap_rooms = []
+    bedmap_floors = []
+    bedmap_rooms_data = {}
+    selected_floor = ''
+    initial_room = None
+    bed_counts = {'available': 0, 'occupied': 0, 'reserved': 0, 'accessible': 0, 'total': 0}
+
+    if selected_hostel:
+        bedmap_rooms = list(
+            Room.objects.filter(hostel=selected_hostel)
+            .prefetch_related('beds')
+            .order_by('floor_number', 'room_number')
+        )
+        seen_floors = set()
+        for r in bedmap_rooms:
+            if r.floor not in seen_floors:
+                seen_floors.add(r.floor)
+                bedmap_floors.append(r.floor)
+
+        if student_bed and student_bed.room.hostel_id == selected_hostel.id and student_bed.room.floor in seen_floors:
+            selected_floor = student_bed.room.floor
+        elif bedmap_floors:
+            selected_floor = bedmap_floors[0]
+
+        for r in bedmap_rooms:
+            beds_payload = []
+            for b in r.beds.all().order_by('bed_letter'):
+                is_mine = bool(student and b.assigned_student_id == student.id)
+                bed_counts['total'] += 1
+                if b.status == 'available':
+                    bed_counts['available'] += 1
+                elif b.status == 'occupied':
+                    bed_counts['occupied'] += 1
+                elif b.status == 'reserved':
+                    bed_counts['reserved'] += 1
+                if b.is_accessible or r.is_accessible or b.status == 'accessible':
+                    bed_counts['accessible'] += 1
+
+                beds_payload.append({
+                    'letter': b.bed_letter,
+                    'status': b.status,
+                    'is_accessible': bool(b.is_accessible or r.is_accessible),
+                    'is_mine': is_mine,
+                })
+
+            bedmap_rooms_data[r.room_number] = {
+                'room_number': r.room_number,
+                'floor': r.floor,
+                'wing': r.wing,
+                'room_type': r.room_type,
+                'gender': r.gender,
+                'access_type': r.access_type,
+                'is_accessible': bool(r.is_accessible),
+                'beds': beds_payload,
+            }
+
+            if student_bed and r.id == student_bed.room_id:
+                initial_room = r
+
+        if not initial_room:
+            initial_room = next((r for r in bedmap_rooms if r.floor == selected_floor), bedmap_rooms[0] if bedmap_rooms else None)
+
     ctx = get_base_context(request, 'student-profile', is_admin=False)
     ctx.update({
         'student': student,
+        'student_bed': student_bed,
         'success_msg': success_msg,
         'error_msg': error_msg,
+        'bedmap_hostels': bedmap_hostels,
+        'selected_hostel': selected_hostel,
+        'bedmap_rooms': bedmap_rooms,
+        'bedmap_floors': bedmap_floors,
+        'selected_floor': selected_floor,
+        'initial_room': initial_room,
+        'bedmap_rooms_json': json.dumps(bedmap_rooms_data),
+        'bed_counts': bed_counts,
     })
     return render(request, 'student/profile.html', ctx)
 

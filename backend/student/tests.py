@@ -95,3 +95,45 @@ class StudentAppTests(TestCase):
             preferred_hostel='Willow Hall',
             reason_category='medical'
         ).exists())
+
+    def test_student_profile_readonly_bedmap_hides_other_student_pii(self):
+        from housing.models import Room, Bed
+        other_student = Student.objects.create(
+            name='Private Neighbour',
+            student_id='STU-999999',
+            email='private@campus.edu',
+            programme='Physics',
+            year='Year 2',
+        )
+        room = Room.objects.create(
+            hostel=self.hostel,
+            room_number='C-101',
+            floor='Floor 1',
+            floor_number=1,
+            wing='North wing',
+            gender='Female',
+            room_type='Twin',
+        )
+        Bed.objects.create(
+            room=room,
+            bed_letter='A',
+            status='occupied',
+            assigned_student=self.student_obj,
+        )
+        Bed.objects.create(
+            room=room,
+            bed_letter='B',
+            status='occupied',
+            assigned_student=other_student,
+        )
+        self.client.login(username='student', password='student123')
+        res = self.client.get(reverse('student-profile'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'id="student-bedmap"')
+        self.assertContains(res, 'Read-only view')
+        self.assertContains(res, 'C-101')
+        # Privacy check: never leak other students' names or IDs
+        self.assertNotContains(res, 'Private Neighbour')
+        self.assertNotContains(res, 'STU-999999')
+        # View-only check: no reassignment modal or override controls
+        self.assertNotContains(res, 'openReassignModal')

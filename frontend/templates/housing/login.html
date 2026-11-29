@@ -6,10 +6,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign In | Nestora Student Housing</title>
-    <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}?v=4">
-    <link rel="shortcut icon" type="image/svg+xml" href="{% static 'favicon.svg' %}?v=4">
-    <link rel="apple-touch-icon" href="{% static 'favicon.svg' %}?v=4">
-    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261125_theme_v3">
+    <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}?v=5">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261129_redesign_v1">
+    <link rel="stylesheet" href="{% static 'css/design-system.css' %}?v=20261129_redesign_v1">
     <script>
         (function() {
             function getPreferredTheme() {
@@ -19,372 +21,416 @@
                 } catch (e) {}
                 return 'light';
             }
-
-            var theme = getPreferredTheme();
-            document.documentElement.setAttribute('data-theme', theme);
-
-            window.setTheme = function(newTheme, save) {
-                if (save === undefined) save = true;
-                document.documentElement.classList.add('theme-transitioning');
-                document.documentElement.setAttribute('data-theme', newTheme);
-                if (save) {
-                    try { localStorage.setItem('nestora-theme', newTheme); } catch (e) {}
-                }
-                var btns = document.querySelectorAll('.theme-toggle-btn');
-                btns.forEach(function(btn) {
-                    btn.setAttribute('aria-label', newTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-                    btn.setAttribute('title', newTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-                });
-                setTimeout(function() {
-                    document.documentElement.classList.remove('theme-transitioning');
-                }, 320);
-            };
-
+            document.documentElement.setAttribute('data-theme', getPreferredTheme());
             window.toggleTheme = function() {
                 var current = document.documentElement.getAttribute('data-theme') || 'light';
                 var next = current === 'dark' ? 'light' : 'dark';
-                window.setTheme(next, true);
+                document.documentElement.setAttribute('data-theme', next);
+                try { localStorage.setItem('nestora-theme', next); } catch (e) {}
             };
         })();
     </script>
     <style>
         html:not([data-theme="dark"]) .theme-icon-light { display: none !important; }
-        html:not([data-theme="dark"]) .theme-icon-dark { display: flex !important; color: #f59e0b !important; }
+        html:not([data-theme="dark"]) .theme-icon-dark { display: flex !important; }
         html[data-theme="dark"] .theme-icon-dark { display: none !important; }
-        html[data-theme="dark"] .theme-icon-light { display: flex !important; color: #fbbf24 !important; }
+        html[data-theme="dark"] .theme-icon-light { display: flex !important; }
 
-        [data-theme="dark"] {
-            --forest: #226b55;
-            --forest-dark: #091510;
-            --lime: #c8f169;
-            --ivory: #0b1511;
-            --white: #12221b;
-            --charcoal: #e6f0eb;
-            --muted: #8ea296;
-            --line: #1e352a;
-            --soft: #162820;
-        }
-        [data-theme="dark"] body {
-            background: #0b1511 !important;
-            color: #e6f0eb !important;
-        }
-        [data-theme="dark"] .login-wrap {
-            background: radial-gradient(circle at 50% 30%, #15271f 0%, #0b1511 100%) !important;
-        }
-        [data-theme="dark"] .login-box {
-            background: #12221b !important;
-            border-color: #1e352a !important;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5) !important;
-        }
-        [data-theme="dark"] .login-brand strong {
-            color: #f1f7f4 !important;
-        }
-        [data-theme="dark"] .role-btn {
-            background: #162820 !important;
-            border-color: #1e352a !important;
-            color: #c5d4cd !important;
-        }
-        [data-theme="dark"] .role-btn.active {
-            background: #226b55 !important;
-            color: #ffffff !important;
-            border-color: #226b55 !important;
-        }
-        [data-theme="dark"] input {
-            background: #162820 !important;
-            border-color: #1e352a !important;
-            color: #f1f7f4 !important;
-        }
-        [data-theme="dark"] input:focus {
-            border-color: var(--lime) !important;
-            background: #1a3026 !important;
-        }
-        [data-theme="dark"] .demo-bar {
-            background: #162820 !important;
-            border-color: #1e352a !important;
-        }
-        [data-theme="dark"] .demo-btn {
-            background: #12221b !important;
-            border-color: #1e352a !important;
-            color: #e6f0eb !important;
-        }
-        [data-theme="dark"] .demo-btn:hover {
-            border-color: var(--lime) !important;
-            background: #1c3528 !important;
-        }
-        [data-theme="dark"] .theme-toggle-btn {
-            background: rgba(255, 255, 255, 0.1) !important;
-            border-color: rgba(200, 241, 105, 0.3) !important;
-        }
-    </style>
-    <style>
-        .login-wrap {
+        .login-shell {
             min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 30px 20px;
-            background: linear-gradient(135deg, #f4f6f2 0%, #e9efe9 100%);
+            display: grid;
+            grid-template-columns: 1.08fr 1fr;
+            background: var(--ivory);
         }
-        .login-box {
+
+        .login-visual {
+            position: relative;
+            overflow: hidden;
+            background: #0d241b;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 44px 48px;
+            color: #f3faf6;
+        }
+
+        .login-visual-photo {
+            position: absolute;
+            inset: 0;
             width: 100%;
-            max-width: 440px;
-            background: white;
-            border: 1px solid var(--line);
-            border-radius: 20px;
-            padding: 36px 32px;
-            box-shadow: 0 16px 40px rgba(23, 76, 60, 0.08);
-            animation: card-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.42;
+            transform: scale(1.01);
         }
-        .login-brand {
-            display: flex;
+
+        .login-visual-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(10, 29, 22, 0.55) 0%, rgba(10, 29, 22, 0.35) 45%, rgba(7, 20, 15, 0.92) 100%);
+        }
+
+        .login-visual > *:not(img):not(.login-visual-scrim) {
+            position: relative;
+            z-index: 2;
+        }
+
+        .login-visual-brand {
+            display: inline-flex;
             align-items: center;
-            justify-content: center;
             gap: 12px;
-            margin-bottom: 24px;
         }
-        .login-brand .brand-mark {
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
+
+        .login-visual-brand strong {
             font-size: 20px;
-        }
-        .login-brand strong {
-            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            color: #ffffff;
             display: block;
-            color: var(--charcoal);
             line-height: 1.1;
         }
-        .login-brand small {
+
+        .login-visual-brand span {
+            font-size: 11px;
+            color: rgba(232, 245, 238, 0.78);
             display: block;
-            color: var(--muted);
-            font-size: 10px;
-            font-weight: 500;
         }
-        .role-switch {
+
+        .login-editorial-copy h2 {
+            font-size: clamp(28px, 3vw, 40px);
+            font-weight: 800;
+            line-height: 1.12;
+            letter-spacing: -0.03em;
+            color: #ffffff;
+            margin: 0 0 14px;
+            max-width: 18ch;
+        }
+
+        .login-editorial-copy p {
+            color: rgba(232, 245, 238, 0.84);
+            font-size: 14.5px;
+            line-height: 1.55;
+            margin: 0 0 28px;
+            max-width: 44ch;
+        }
+
+        .login-facts {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            padding: 4px;
-            background: var(--soft);
-            border-radius: 12px;
-            margin-bottom: 24px;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            padding-top: 22px;
+            border-top: 1px solid rgba(255, 255, 255, 0.16);
         }
-        .role-switch button {
+
+        .login-facts strong {
+            display: block;
+            font-size: 18px;
+            font-weight: 750;
+            color: var(--lime);
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 3px;
+        }
+
+        .login-facts span {
+            font-size: 11.5px;
+            color: rgba(232, 245, 238, 0.78);
+            line-height: 1.35;
+            display: block;
+        }
+
+        .login-form-pane {
+            position: relative;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 6px;
-            padding: 10px;
-            border: 0;
-            border-radius: 9px;
-            background: transparent;
-            font-size: 11px;
-            font-weight: 650;
+            padding: 36px 28px;
+        }
+
+        .login-theme-btn {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            border: 1px solid var(--line-strong);
+            background: var(--white);
+            color: var(--charcoal);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            transition: transform 150ms var(--ease-out), border-color 150ms ease;
+        }
+
+        .login-theme-btn:active { transform: scale(0.95); }
+
+        .login-card {
+            width: 100%;
+            max-width: 420px;
+            background: var(--white);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 32px 30px;
+        }
+
+        .login-card h1 {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            margin: 0 0 6px;
+            color: var(--charcoal);
+        }
+
+        .login-card .login-sub {
+            font-size: 13.5px;
             color: var(--muted);
-            transition: 0.18s ease;
+            margin: 0 0 22px;
         }
-        .role-switch button.active {
-            background: white;
-            color: var(--forest);
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
-        }
-        .form-group {
-            margin-bottom: 16px;
+
+        .login-field {
             display: flex;
             flex-direction: column;
             gap: 6px;
+            margin-bottom: 14px;
         }
-        .form-group label {
-            font-size: 11px;
+
+        .login-field label {
+            font-size: 12px;
             font-weight: 650;
             color: var(--charcoal);
         }
-        .form-group input {
+
+        .login-field input {
             height: 44px;
-            padding: 0 14px;
-            border: 1px solid var(--line);
+            padding: 0 13px;
+            border: 1px solid var(--line-strong);
             border-radius: 10px;
-            font-size: 12px;
-            background: #fafbfa;
-            transition: border-color 0.2s;
+            background: var(--white);
+            color: var(--charcoal);
+            font-size: 14px;
+            transition: border-color 150ms ease, box-shadow 150ms ease;
         }
-        .form-group input:focus {
-            border-color: var(--forest);
-            background: white;
+
+        .login-field input:focus {
             outline: none;
+            border-color: var(--forest);
+            box-shadow: 0 0 0 3px rgba(20, 69, 53, 0.12);
         }
-        .demo-bar {
-            margin-top: 24px;
-            padding-top: 20px;
+
+        [data-theme="dark"] .login-field input:focus {
+            border-color: var(--lime);
+            box-shadow: 0 0 0 3px rgba(200, 241, 105, 0.16);
+        }
+
+        .login-submit {
+            width: 100%;
+            height: 44px;
+            margin-top: 6px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .demo-roles-box {
+            margin-top: 22px;
+            padding-top: 18px;
             border-top: 1px solid var(--line);
         }
-        .demo-bar small {
+
+        .demo-roles-box small {
             display: block;
-            color: var(--muted);
-            font-size: 9px;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            margin-bottom: 10px;
-            text-align: center;
-        }
-        .demo-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-        .demo-btn {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            padding: 10px;
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            background: var(--soft);
-            text-align: left;
-            transition: 0.18s;
-        }
-        .demo-btn:hover {
-            border-color: var(--forest);
-            background: white;
-        }
-        .demo-btn strong {
-            font-size: 10px;
-            color: var(--forest);
-        }
-        .demo-btn span {
-            font-size: 8px;
-            color: var(--muted);
-            margin-top: 2px;
-        }
-        .alert-error {
-            padding: 10px 14px;
-            border-radius: 10px;
-            background: var(--danger-soft);
-            color: var(--danger);
             font-size: 11px;
-            margin-bottom: 16px;
-            display: flex;
-            align-items: center;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .demo-roles-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
             gap: 8px;
         }
-        @media (max-width: 480px) {
-            .login-wrap {
-                padding: 16px 12px;
+
+        .demo-role-pill {
+            text-align: left;
+            padding: 9px 11px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: var(--surface-subtle);
+            color: var(--charcoal);
+            cursor: pointer;
+            transition: transform 150ms var(--ease-out), border-color 150ms ease, background-color 150ms ease;
+        }
+
+        .demo-role-pill:active { transform: scale(0.97); }
+        @media (hover: hover) and (pointer: fine) {
+            .demo-role-pill:hover {
+                border-color: var(--forest);
+                background: var(--white);
             }
-            .login-box {
-                padding: 24px 18px;
-                border-radius: 16px;
+            [data-theme="dark"] .demo-role-pill:hover {
+                border-color: var(--lime);
+                background: #172d23;
             }
-            .role-switch button {
-                font-size: 10px;
-                padding: 8px 6px;
-            }
-            .demo-grid {
-                grid-template-columns: 1fr;
-            }
-            .form-group input {
-                font-size: 16px !important;
-            }
+        }
+
+        .demo-role-pill strong {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--charcoal);
+        }
+
+        .demo-role-pill span {
+            display: block;
+            font-size: 10.5px;
+            color: var(--muted);
+            margin-top: 1px;
+        }
+
+        .login-footer-link {
+            margin-top: 18px;
+            text-align: center;
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+
+        .login-footer-link a {
+            color: var(--forest);
+            font-weight: 700;
+            text-decoration: underline;
+        }
+
+        [data-theme="dark"] .login-footer-link a {
+            color: var(--lime);
+        }
+
+        @media (max-width: 960px) {
+            .login-shell { grid-template-columns: 1fr; }
+            .login-visual { display: none; }
         }
     </style>
 </head>
 <body>
-    <!-- Floating Dark/Light Mode Switcher -->
-    <div style="position: fixed; top: 20px; right: 24px; z-index: 100;">
-        <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Toggle dark/light mode" title="Toggle dark/light mode" style="width: 40px; height: 40px; border-radius: 12px; background: rgba(0,0,0,0.06); border: 1px solid var(--line); box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
-            <span class="theme-icon-light">{% icon 'sun' 20 %}</span>
-            <span class="theme-icon-dark">{% icon 'moon' 20 %}</span>
-        </button>
-    </div>
+    <div class="login-shell">
+        <aside class="login-visual">
+            <img class="login-visual-photo" src="https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1400&q=85" alt="University student residence hall">
+            <div class="login-visual-scrim"></div>
 
-    <div class="login-wrap">
-        <div class="login-box">
-            <div class="login-brand">
-                {% logo_icon 44 %}
+            <div class="login-visual-brand">
+                <svg width="38" height="38" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <rect width="64" height="64" rx="16" fill="#C8F169"/>
+                    <path d="M16 32L32 16L48 32" stroke="#103A2E" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M22 30V48H42V30" stroke="#103A2E" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M27 42V34L37 42V34" stroke="#174C3C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
                 <div>
                     <strong>Nestora</strong>
-                    <small>University Student Housing</small>
+                    <span>University Housing &amp; Allocation</span>
                 </div>
             </div>
 
-            <!-- Role Selector Tabs -->
-            <div class="role-switch">
-                <button type="button" id="role-btn-student" class="active" onclick="selectRole('student')">
-                    {% icon 'users' 16 %} Student Portal
-                </button>
-                <button type="button" id="role-btn-admin" onclick="selectRole('admin')">
-                    {% icon 'shield' 16 %} Warden Admin
-                </button>
-            </div>
-
-            {% if error %}
-            <div class="alert-error">
-                <span>⚠</span> {{ error }}
-            </div>
-            {% endif %}
-
-            <form method="POST" action="{% url 'login' %}">
-                {% csrf_token %}
-                <input type="hidden" name="next" value="{{ next_url }}">
-                <input type="hidden" name="selected_role" id="selected-role-input" value="student">
-
-                <div class="form-group">
-                    <label for="username">Username or Student ID</label>
-                    <input type="text" id="username" name="username" placeholder="e.g. student or STU-204810" required autofocus>
+            <div class="login-editorial-copy">
+                <h2>Policy-driven housing allocation, built for clarity.</h2>
+                <p>Deterministic seeded allocation, encrypted lifestyle compatibility matching, and warden-verified publication with an immutable audit trail.</p>
+                <div class="login-facts">
+                    <div>
+                        <strong>8,000+</strong>
+                        <span>Beds allocated in under 5 seconds</span>
+                    </div>
+                    <div>
+                        <strong>100%</strong>
+                        <span>Warden approval before publication</span>
+                    </div>
+                    <div>
+                        <strong>Encrypted</strong>
+                        <span>Lifestyle answers private at rest</span>
+                    </div>
                 </div>
-
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <input type="password" id="password" name="password" placeholder="••••••••" required>
-                </div>
-
-                <button class="btn btn-primary" type="submit" style="width: 100%; height: 46px; margin-top: 8px;">
-                    Sign in to Nestora {% icon 'arrow' 17 %}
-                </button>
-            </form>
-
-            <div style="text-align: center; margin-top: 16px; font-size: 12px; color: var(--muted);">
-                New student? <a href="{% url 'signup' %}" style="color: var(--forest); font-weight: 700; text-decoration: underline;">Create a student account</a>
             </div>
+        </aside>
 
-            <!-- Quick Demo Accounts -->
-            <div class="demo-bar">
-                <small>ONE-CLICK DEMO CREDENTIALS</small>
-                <div class="demo-grid">
-                    <button type="button" class="demo-btn" onclick="fillCredentials('student', 'student123', 'student')">
-                        <strong>Student Portal</strong>
-                        <span>Amara Mensah · CS Year 2</span>
+        <main class="login-form-pane">
+            <button type="button" class="login-theme-btn" onclick="toggleTheme()" aria-label="Toggle color theme" title="Switch light / dark mode">
+                <span class="theme-icon-dark">{% icon 'moon' 18 %}</span>
+                <span class="theme-icon-light">{% icon 'sun' 18 %}</span>
+            </button>
+
+            <div class="login-card">
+                <h1>Sign in to Nestora</h1>
+                <p class="login-sub">Enter your university username or Student ID to continue.</p>
+
+                {% if error %}
+                <div class="op-alert op-alert-error" style="margin-bottom: 16px;">
+                    <span>{{ error }}</span>
+                </div>
+                {% endif %}
+
+                <form method="POST" action="{% url 'login' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next_url }}">
+
+                    <div class="login-field">
+                        <label for="username">Username or Student ID</label>
+                        <input type="text" id="username" name="username" placeholder="e.g. student, STU-204810, or admin" required autofocus>
+                    </div>
+
+                    <div class="login-field">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                    </div>
+
+                    <button class="btn btn-primary login-submit" type="submit">
+                        Sign in {% icon 'arrow' 16 %}
                     </button>
-                    <button type="button" class="demo-btn" onclick="fillCredentials('admin', 'admin123', 'admin')">
-                        <strong>Warden Admin</strong>
-                        <span>Dr. Sarah Moore · Head Warden</span>
-                    </button>
+                </form>
+
+                <div class="demo-roles-box">
+                    <small>Quick-Fill Demo Accounts (6 P03 Roles)</small>
+                    <div class="demo-roles-grid">
+                        <button type="button" class="demo-role-pill" onclick="fillDemo('student', 'student123')">
+                            <strong>Student</strong>
+                            <span>Amara · STU-204810</span>
+                        </button>
+                        <button type="button" class="demo-role-pill" onclick="fillDemo('admin', 'admin123')">
+                            <strong>Chief Warden</strong>
+                            <span>Dr. Sarah Moore</span>
+                        </button>
+                        <button type="button" class="demo-role-pill" onclick="fillDemo('warden', 'warden123')">
+                            <strong>Hostel Warden</strong>
+                            <span>Boys Hostel 1 scoped</span>
+                        </button>
+                        <button type="button" class="demo-role-pill" onclick="fillDemo('hostel_admin', 'hostel123')">
+                            <strong>Hostel Admin</strong>
+                            <span>Inventory &amp; cycles</span>
+                        </button>
+                        <button type="button" class="demo-role-pill" onclick="fillDemo('dean', 'dean123')">
+                            <strong>Dean (Read-Only)</strong>
+                            <span>Analytics &amp; reports</span>
+                        </button>
+                        <button type="button" class="demo-role-pill" onclick="fillDemo('sys_admin', 'sysadmin123')">
+                            <strong>System Admin</strong>
+                            <span>Full platform config</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="login-footer-link">
+                    New student? <a href="{% url 'signup' %}">Create a student account</a>
                 </div>
             </div>
-        </div>
+        </main>
     </div>
 
     <script>
-        function selectRole(role) {
-            document.getElementById('selected-role-input').value = role;
-            if (role === 'student') {
-                document.getElementById('role-btn-student').classList.add('active');
-                document.getElementById('role-btn-admin').classList.remove('active');
-                document.getElementById('username').placeholder = 'e.g. student or STU-204810';
-            } else {
-                document.getElementById('role-btn-admin').classList.add('active');
-                document.getElementById('role-btn-student').classList.remove('active');
-                document.getElementById('username').placeholder = 'e.g. admin';
-            }
-        }
-
-        function fillCredentials(user, pass, role) {
-            selectRole(role);
+        function fillDemo(user, pass) {
             document.getElementById('username').value = user;
             document.getElementById('password').value = pass;
+            document.getElementById('username').focus();
         }
     </script>
-    <script src="{% static 'js/main.js' %}"></script>
 </body>
 </html>
-

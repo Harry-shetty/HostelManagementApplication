@@ -2,6 +2,8 @@
 URL configuration for nestora project.
 """
 from django.contrib import admin as django_admin
+from django.conf import settings
+from django.conf.urls.static import static
 from django.urls import path, include
 from django.views.generic.base import RedirectView
 
@@ -11,6 +13,9 @@ urlpatterns = [
 
     # Django Admin Site
     path('django-admin/', django_admin.site.urls),
+
+    # P03 REST API v1
+    path('api/v1/', include('housing.api_urls')),
 
     # Authentication (login / logout)
     path('', include('housing.urls')),
@@ -29,3 +34,6 @@ urlpatterns = [
     # Student Portal App
     path('', include('student.urls')),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

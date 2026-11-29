@@ -408,6 +408,27 @@
         <span class="autosave"><i></i> Saved in database</span>
     </div>
 
+    {% if active_cycle and not is_window_open %}
+    <div style="margin-bottom: 18px; padding: 14px 18px; border-radius: 12px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;">
+        <strong>Application Window Closed ({{ active_cycle.cycle_id }})</strong>
+        <p style="margin: 4px 0 0; font-size: 13px;">Submissions are only accepted between {{ active_cycle.window_open|date:"d M Y H:i" }} and {{ active_cycle.window_close|date:"d M Y H:i" }} UTC.</p>
+    </div>
+    {% endif %}
+
+    {% if eligibility_reasons or application.document_status == 'rejected' %}
+    <div style="margin-bottom: 18px; padding: 14px 18px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e;">
+        <strong>Action Required — Eligibility / Document Feedback</strong>
+        <ul style="margin: 6px 0 0 18px; font-size: 13px;">
+            {% for reason in eligibility_reasons %}
+            <li>{{ reason }}</li>
+            {% endfor %}
+            {% if application.document_status == 'rejected' and application.document_review_reason %}
+            <li>Document rejected: {{ application.document_review_reason }} (please re-upload in Step 5).</li>
+            {% endif %}
+        </ul>
+    </div>
+    {% endif %}
+
     <div class="wizard-layout">
         <aside class="wizard-steps">
             <button type="button" class="active" id="step-tab-0" onclick="goToStep(0)">
@@ -668,6 +689,18 @@
                         <label class="full">Accessibility Requirements
                             <textarea id="app-accessibility-reqs" name="accessibility_reqs" placeholder="Accessible bathroom, elevator access, strobe smoke alarm, etc."></textarea>
                         </label>
+                        <label>2nd Choice Room Type
+                            <select id="app-room-type-rank2" name="room_type_rank2">
+                                <option value="Single">Single room</option>
+                                <option value="Twin" selected>Twin room</option>
+                                <option value="Triple">Triple room</option>
+                                <option value="Ensuite">Ensuite room</option>
+                                <option value="Studio">Studio room</option>
+                            </select>
+                        </label>
+                        <label>Preferred Roommate Student ID (Optional)
+                            <input type="text" id="app-preferred-roommate" name="preferred_roommate_id" value="{{ application.preferred_roommate.student_id|default:'' }}" placeholder="e.g. STU-204746">
+                        </label>
                     </div>
                 </div>
 
@@ -681,14 +714,25 @@
                     <div class="option-list" style="margin: 20px 0;">
                         <button type="button" class="selected">
                             <span>A</span>
-                            Student Identification Card (Verified)
+                            Student Identification Card {% if application.document_verified %}(Verified){% else %}(Upload below){% endif %}
                             <i>{% icon 'check' %}</i>
                         </button>
                         <button type="button" class="selected">
                             <span>B</span>
-                            Proof of Enrollment 2025/26 (Verified)
+                            Proof of Enrollment / Medical Endorsement
                             <i>{% icon 'check' %}</i>
                         </button>
+                    </div>
+                    <div class="fields-grid">
+                        <label class="full">Upload Supporting Document (PDF, JPG, PNG)
+                            <input type="file" id="app-document-file" name="document_file" accept=".pdf,.png,.jpg,.jpeg">
+                        </label>
+                        {% if application.document_file %}
+                        <p class="full" style="font-size: 12px; color: var(--muted); margin: 0;">
+                            Current file: <a href="{{ application.document_file.url }}" target="_blank">{{ application.document_file.name }}</a>
+                            &middot; Status: <strong>{{ application.get_document_status_display }}</strong>
+                        </p>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -999,6 +1043,15 @@
         formData.append('bathroom_pref', document.getElementById('app-bathroom-pref')?.value || 'Private Ensuite');
         formData.append('accessibility_reqs', document.getElementById('app-accessibility-reqs')?.value || '');
         formData.append('hostel_preferences', JSON.stringify(hostelNames));
+        const rt1 = (selectedRoom ? selectedRoom.value : 'Single').split(' ')[0];
+        const rt2 = document.getElementById('app-room-type-rank2')?.value || 'Twin';
+        formData.append('room_type_preferences', JSON.stringify([rt1, rt2]));
+        const prefRm = document.getElementById('app-preferred-roommate')?.value || '';
+        if (prefRm) formData.append('preferred_roommate_id', prefRm);
+        const docInput = document.getElementById('app-document-file');
+        if (docInput && docInput.files && docInput.files[0]) {
+            formData.append('document_file', docInput.files[0]);
+        }
 
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
 

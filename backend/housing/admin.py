@@ -1,8 +1,8 @@
 from django.contrib import admin
 from .models import (
-    Hostel, Student, Room, Bed, Application, ApplicationPreference,
+    Hostel, Block, Student, Room, Bed, Application, ApplicationPreference,
     RoommateProfile, RoommateSuggestion, AllocationRun, AllocationRecord,
-    AuditLog, Notification, UserProfile,
+    Override, AuditLog, Notification, UserProfile,
     AllocationCycle, EligibilityRule, WaitlistEntry, AllocationApproval,
     AllocationLetter, RoomChangeRequest
 )
@@ -44,15 +44,22 @@ class RoomChangeRequestAdmin(admin.ModelAdmin):
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'role', 'title', 'student_profile')
-    list_filter = ('role',)
+    list_display = ('user', 'role', 'assigned_hostel', 'title', 'student_profile')
+    list_filter = ('role', 'assigned_hostel')
     search_fields = ('user__username', 'title')
 
 @admin.register(Hostel)
 class HostelAdmin(admin.ModelAdmin):
-    list_display = ('name', 'location', 'price_per_semester', 'beds_available', 'total_beds', 'occupancy_percent')
+    list_display = ('name', 'gender_policy', 'location', 'price_per_semester', 'beds_available', 'total_beds', 'occupancy_percent')
+    list_filter = ('gender_policy',)
     search_fields = ('name', 'location')
     prepopulated_fields = {'slug': ('name',)}
+
+@admin.register(Block)
+class BlockAdmin(admin.ModelAdmin):
+    list_display = ('code', 'name', 'hostel', 'gender_policy', 'floors_count', 'warden')
+    list_filter = ('hostel', 'gender_policy')
+    search_fields = ('code', 'name', 'hostel__name')
 
 class BedInline(admin.TabularInline):
     model = Bed
@@ -60,15 +67,15 @@ class BedInline(admin.TabularInline):
 
 @admin.register(Room)
 class RoomAdmin(admin.ModelAdmin):
-    list_display = ('room_number', 'hostel', 'floor', 'wing', 'room_type', 'gender')
-    list_filter = ('hostel', 'floor', 'room_type')
+    list_display = ('room_number', 'hostel', 'block', 'floor_number', 'room_type', 'capacity', 'is_accessible', 'status')
+    list_filter = ('hostel', 'block', 'floor_number', 'room_type', 'is_accessible', 'status')
     search_fields = ('room_number',)
     inlines = [BedInline]
 
 @admin.register(Bed)
 class BedAdmin(admin.ModelAdmin):
-    list_display = ('__str__', 'room', 'bed_letter', 'status', 'assigned_student')
-    list_filter = ('status', 'room__hostel', 'room__floor')
+    list_display = ('__str__', 'room', 'bed_letter', 'status', 'is_accessible', 'assigned_student')
+    list_filter = ('status', 'is_accessible', 'room__hostel', 'room__floor_number')
     search_fields = ('room__room_number', 'assigned_student__name')
 
 @admin.register(Student)
@@ -99,19 +106,31 @@ class RoommateSuggestionAdmin(admin.ModelAdmin):
 
 @admin.register(AllocationRun)
 class AllocationRunAdmin(admin.ModelAdmin):
-    list_display = ('run_id', 'title', 'status', 'allocated_count', 'top_preference_percent', 'exceptions_count')
-    list_filter = ('status',)
+    list_display = ('run_id', 'cycle', 'title', 'status', 'progress_percent', 'allocated_count', 'top_preference_percent', 'exceptions_count')
+    list_filter = ('status', 'cycle')
 
 @admin.register(AllocationRecord)
 class AllocationRecordAdmin(admin.ModelAdmin):
-    list_display = ('student', 'run', 'assigned_bed_label', 'preference_matched', 'eligibility_status', 'status', 'is_overridden')
+    list_display = ('student', 'run', 'bed', 'assigned_bed_label', 'preference_matched', 'eligibility_status', 'status', 'is_overridden')
     list_filter = ('status', 'run', 'preference_matched', 'is_overridden')
     search_fields = ('student__name', 'student__student_id', 'assigned_bed_label')
 
+@admin.register(Override)
+class OverrideAdmin(admin.ModelAdmin):
+    list_display = ('id', 'assignment', 'old_bed', 'new_bed', 'overridden_by', 'created_at')
+    search_fields = ('reason', 'assignment__student__name')
+
 @admin.register(AuditLog)
 class AuditLogAdmin(admin.ModelAdmin):
-    list_display = ('action', 'actor', 'timestamp')
-    search_fields = ('action', 'actor')
+    list_display = ('action', 'actor', 'entity_type', 'entity_id', 'timestamp')
+    list_filter = ('entity_type',)
+    search_fields = ('action', 'actor', 'entity_id')
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 @admin.register(Notification)
 class NotificationAdmin(admin.ModelAdmin):

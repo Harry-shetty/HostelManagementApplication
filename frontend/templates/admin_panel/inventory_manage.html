@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+{% load housing_tags %}
+
+{% block title %}Inventory CRUD & Bulk Import | Nestora{% endblock %}
+{% block topbar_title %}Inventory Management (M1){% endblock %}
+
+{% block content %}
+<div class="page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">MODULE M1 · INVENTORY GOVERNANCE</span>
+            <h1>Hostel, Block, Room &amp; Bed Management</h1>
+            <p>Create, update, deactivate inventory entities with accessibility attributes, or bulk-import rooms and beds via CSV.</p>
+        </div>
+        <a href="{% url 'bedmap' %}" class="btn btn-secondary">{% icon 'bed' 16 %} Visual Bed Map</a>
+    </div>
+
+    {% if messages %}
+    <div style="margin-bottom: 18px; display: flex; flex-direction: column; gap: 8px;">
+        {% for message in messages %}
+        <div class="op-alert {% if message.tags == 'error' %}op-alert-error{% else %}op-alert-success{% endif %}">
+            <strong>{{ message }}</strong>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if import_errors %}
+    <div class="op-alert op-alert-error" style="margin-bottom: 20px; flex-direction: column;">
+        <strong>CSV Bulk Import Validation Errors</strong>
+        <ul style="margin: 4px 0 0; padding-left: 18px; font-size: 13px;">
+            {% for err in import_errors %}
+            <li>{{ err }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- CSV Bulk Import Panel -->
+    <section class="panel" style="padding: 22px; margin-bottom: 24px;">
+        <div class="panel-head">
+            <div>
+                <span class="eyebrow">BULK IMPORT · TRANSACTIONAL BULK_CREATE</span>
+                <h2>Import Rooms &amp; Beds from CSV</h2>
+            </div>
+        </div>
+        <p style="font-size: 13px; color: var(--muted); margin: 0 0 14px;">
+            Columns: <code>hostel_slug,block_code,room_number,floor_number,room_type,capacity,is_accessible,fee_category,bed_letters</code>
+            (e.g. <code>boys-hostel-1,BH1-N,C-401,4,Twin,2,true,Standard,"A,B"</code>)
+        </p>
+        <form method="POST" action="{% url 'inventory-bulk-import' %}" enctype="multipart/form-data" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            {% csrf_token %}
+            <input type="file" name="csv_file" accept=".csv" required>
+            <button type="submit" class="btn btn-primary">{% icon 'download' 16 %} Validate &amp; Import CSV</button>
+        </form>
+    </section>
+
+    <!-- Create Forms Grid -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; margin-bottom: 24px;">
+        <!-- Create Hostel -->
+        <section class="panel" style="padding: 20px;">
+            <h3 style="margin: 0 0 12px;">Add Hostel</h3>
+            <form method="POST" action="{% url 'inventory-hostel-save' %}" style="display: flex; flex-direction: column; gap: 10px;">
+                {% csrf_token %}
+                <input type="text" name="name" placeholder="Hostel Name (e.g. Boys Hostel 9)" required>
+                <input type="text" name="location" placeholder="Campus Location">
+                <select name="gender_policy">
+                    <option value="coed">Co-Ed</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                </select>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <input type="number" name="price_per_semester" placeholder="Fee/Sem" value="18500">
+                    <input type="number" name="total_beds" placeholder="Total Beds" value="60">
+                </div>
+                <button type="submit" class="btn btn-primary">Save Hostel</button>
+            </form>
+        </section>
+
+        <!-- Create Block -->
+        <section class="panel" style="padding: 20px;">
+            <h3 style="margin: 0 0 12px;">Add Block</h3>
+            <form method="POST" action="{% url 'inventory-block-save' %}" style="display: flex; flex-direction: column; gap: 10px;">
+                {% csrf_token %}
+                <select name="hostel_id" required>
+                    {% for h in hostels %}
+                    <option value="{{ h.id }}">{{ h.name }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="name" placeholder="Block Name (e.g. East Wing)" required>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <input type="text" name="code" placeholder="Code (e.g. BH1-E)" required>
+                    <input type="number" name="floors_count" placeholder="Floors" value="3">
+                </div>
+                <select name="gender_policy">
+                    <option value="coed">Co-Ed</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                </select>
+                <button type="submit" class="btn btn-primary">Save Block</button>
+            </form>
+        </section>
+
+        <!-- Create Room -->
+        <section class="panel" style="padding: 20px;">
+            <h3 style="margin: 0 0 12px;">Add Room</h3>
+            <form method="POST" action="{% url 'inventory-room-save' %}" style="display: flex; flex-direction: column; gap: 10px;">
+                {% csrf_token %}
+                <select name="hostel_id" required>
+                    {% for h in hostels %}
+                    <option value="{{ h.id }}">{{ h.name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="block_id">
+                    <option value="">-- Optional Block --</option>
+                    {% for b in blocks %}
+                    <option value="{{ b.id }}">{{ b.hostel.name }} · {{ b.code }}</option>
+                    {% endfor %}
+                </select>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <input type="text" name="room_number" placeholder="Room No (e.g. C-401)" required>
+                    <input type="number" name="floor_number" placeholder="Floor" value="1">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <select name="room_type">
+                        <option value="Single">Single</option>
+                        <option value="Twin" selected>Twin</option>
+                        <option value="Triple">Triple</option>
+                    </select>
+                    <input type="text" name="fee_category" placeholder="Fee Category" value="Standard">
+                </div>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px;">
+                    <input type="checkbox" name="is_accessible" value="true"> Step-free / Accessible Room
+                </label>
+                <button type="submit" class="btn btn-primary">Save Room</button>
+            </form>
+        </section>
+
+        <!-- Create Bed -->
+        <section class="panel" style="padding: 20px;">
+            <h3 style="margin: 0 0 12px;">Add Bed</h3>
+            <form method="POST" action="{% url 'inventory-bed-save' %}" style="display: flex; flex-direction: column; gap: 10px;">
+                {% csrf_token %}
+                <select name="room_id" required>
+                    {% for r in rooms %}
+                    <option value="{{ r.id }}">{{ r.hostel.name }} · {{ r.room_number }}</option>
+                    {% endfor %}
+                </select>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <input type="text" name="bed_letter" placeholder="Letter (A/B/C)" required>
+                    <select name="status">
+                        <option value="available">Available</option>
+                        <option value="reserved">Reserved</option>
+                        <option value="maintenance">Maintenance</option>
+                    </select>
+                </div>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px;">
+                    <input type="checkbox" name="is_accessible" value="true"> Accessible Bed
+                </label>
+                <button type="submit" class="btn btn-primary">Save Bed</button>
+            </form>
+        </section>
+    </div>
+
+    <!-- Hostels & Blocks Tables -->
+    <section class="panel" style="padding: 20px; margin-bottom: 20px;">
+        <h2 style="margin: 0 0 14px;">Hostels ({{ hostels|length }})</h2>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th><th>Slug</th><th>Gender Policy</th><th>Location</th><th>Fee/Sem</th><th>Status</th><th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for h in hostels %}
+                    <tr>
+                        <td><strong>{{ h.name }}</strong></td>
+                        <td><code>{{ h.slug }}</code></td>
+                        <td>{{ h.get_gender_policy_display }}</td>
+                        <td>{{ h.location }}</td>
+                        <td>{{ h.formatted_price }}</td>
+                        <td><span class="tag {% if h.is_active %}tag-success{% else %}tag-neutral{% endif %}">{% if h.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+                        <td>
+                            <form method="POST" action="{% url 'inventory-hostel-save' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="hostel_id" value="{{ h.id }}">
+                                <input type="hidden" name="action" value="deactivate">
+                                <button type="submit" class="btn btn-secondary">{% if h.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel" style="padding: 20px;">
+        <h2 style="margin: 0 0 14px;">Blocks ({{ blocks|length }})</h2>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th><th>Block Name</th><th>Hostel</th><th>Gender Policy</th><th>Floors</th><th>Status</th><th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in blocks %}
+                    <tr>
+                        <td><code>{{ b.code }}</code></td>
+                        <td><strong>{{ b.name }}</strong></td>
+                        <td>{{ b.hostel.name }}</td>
+                        <td>{{ b.get_gender_policy_display }}</td>
+                        <td>{{ b.floors_count }}</td>
+                        <td><span class="tag {% if b.is_active %}tag-success{% else %}tag-neutral{% endif %}">{% if b.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+                        <td>
+                            <form method="POST" action="{% url 'inventory-block-save' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="block_id" value="{{ b.id }}">
+                                <input type="hidden" name="action" value="deactivate">
+                                <button type="submit" class="btn btn-secondary">{% if b.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}
