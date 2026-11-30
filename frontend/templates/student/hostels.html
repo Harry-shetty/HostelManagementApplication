@@ -176,7 +176,7 @@
         {% for hostel in hostels %}
         <article class="discover-card" data-name="{{ hostel.name|lower }}" data-price="{{ hostel.price_per_semester }}" data-beds="{{ hostel.beds_available }}">
             <div class="discover-image">
-                <img src="{{ hostel.image_url }}" alt="{{ hostel.name }} exterior">
+                <img src="{{ hostel.image_url }}" alt="{{ hostel.name }} exterior" loading="lazy" decoding="async">
                 <span class="tag tag-success">{{ hostel.beds_available }} beds available</span>
             </div>
             <div class="discover-copy">

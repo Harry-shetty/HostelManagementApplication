@@ -39,100 +39,143 @@ def _compute_admin_overview_metrics(user):
     display_name = user.get_full_name() or user.username
     date_label = now.strftime('%A, %d %B').upper()
 
-    hostels_qs = list(Hostel.objects.filter(is_active=True).order_by('name'))
-    bed_totals = Bed.objects.aggregate(
-        total=Count('id'),
-        occupied=Count('id', filter=Q(status='occupied')),
-        available=Count('id', filter=Q(status='available')),
-        accessible_avail=Count('id', filter=Q(status='available', is_accessible=True)),
-        accessible_total=Count('id', filter=Q(is_accessible=True)),
-        conflicts=Count('id', filter=Q(status__in=['reserved', 'maintenance'])),
-    )
-
-    hostel_bars = []
-    for h in hostels_qs:
-        h_agg = Bed.objects.filter(room__hostel=h).aggregate(
-            total=Count('id'),
-            occupied=Count('id', filter=Q(status='occupied')),
+    # Signal-invalidated 60s cache (cleared immediately on any DB write via housing/signals.py)
+    snapshot = cache.get('admin_overview_live_snapshot')
+    if snapshot is None:
+        hostels_qs = list(
+            Hostel.objects.filter(is_active=True)
+            .order_by('name')
+            .values('id', 'name', 'total_beds', 'beds_available', 'occupancy_percent')
         )
-        ht = h_agg['total'] or 0
-        ho = h_agg['occupied'] or 0
-        if ht > 0:
-            hpct = round((ho / ht) * 100)
-        else:
-            hpct = h.occupancy_percent or 0
-        hostel_bars.append({
-            'name': h.name,
-            'occupancy_percent': hpct,
-            'total_beds': ht if ht > 0 else h.total_beds,
-            'occupied_beds': ho,
-        })
 
-    if bed_totals['total'] > 0:
-        total_beds = bed_totals['total']
-        occupied_beds = bed_totals['occupied']
-        available_beds = bed_totals['available']
-    else:
-        total_beds = sum(h.total_beds for h in hostels_qs)
-        available_beds = sum(h.beds_available for h in hostels_qs)
-        occupied_beds = max(0, total_beds - available_beds)
-
-    occupancy_pct = round((occupied_beds / total_beds) * 100, 1) if total_beds else 0.0
-    accessible_count = bed_totals['accessible_avail'] or bed_totals['accessible_total'] or 0
-    inventory_conflicts = bed_totals['conflicts'] or 0
-
-    week_ago = timezone.now() - timedelta(days=7)
-    app_count = Application.objects.count()
-    apps_this_week = Application.objects.filter(submitted_at__gte=week_ago).count()
-    pending_review = Application.objects.filter(status__in=['submitted', 'under_review']).count()
-    missing_docs_count = Application.objects.filter(document_verified=False).exclude(status='in_progress').count()
-
-    latest_draft = AllocationRun.objects.exclude(status='published').order_by('-created_at').first()
-    draft_exceptions = latest_draft.exceptions_count if latest_draft else 0
-    draft_run_id = latest_draft.run_id if latest_draft else None
-
-    attention_total = draft_exceptions + pending_review + inventory_conflicts
-
-    active_cycle = AllocationCycle.objects.filter(is_active=True).order_by('-window_open').first()
-    all_cycles = list(AllocationCycle.objects.order_by('-is_active', '-window_open').values_list('academic_year', flat=True))
-    if not all_cycles:
-        all_cycles = [active_cycle.academic_year if active_cycle else '2025/26']
-
-    recent_logs_qs = list(AuditLog.objects.order_by('-timestamp')[:5])
-    recent_logs_serialized = [
-        {
-            'action': log.action,
-            'actor': log.actor,
-            'time_ago': f"{timesince(log.timestamp)} ago",
+        # Single GROUP BY query replaces N+1 per-hostel Bed aggregates + global Bed aggregate
+        bed_by_hostel = {
+            row['room__hostel_id']: row
+            for row in Bed.objects.values('room__hostel_id').annotate(
+                total=Count('id'),
+                occupied=Count('id', filter=Q(status='occupied')),
+                available=Count('id', filter=Q(status='available')),
+                accessible_avail=Count('id', filter=Q(status='available', is_accessible=True)),
+                accessible_total=Count('id', filter=Q(is_accessible=True)),
+                conflicts=Count('id', filter=Q(status__in=['reserved', 'maintenance'])),
+            )
         }
-        for log in recent_logs_qs
-    ]
 
-    return {
+        hostel_bars = []
+        total_beds_db = 0
+        occupied_beds_db = 0
+        available_beds_db = 0
+        accessible_avail_db = 0
+        accessible_total_db = 0
+        inventory_conflicts = 0
+
+        for h in hostels_qs:
+            stats = bed_by_hostel.get(h['id'])
+            ht = stats['total'] if stats else 0
+            ho = stats['occupied'] if stats else 0
+            ha = stats['available'] if stats else 0
+            total_beds_db += ht
+            occupied_beds_db += ho
+            available_beds_db += ha
+            if stats:
+                accessible_avail_db += stats['accessible_avail'] or 0
+                accessible_total_db += stats['accessible_total'] or 0
+                inventory_conflicts += stats['conflicts'] or 0
+            hpct = round((ho / ht) * 100) if ht > 0 else (h['occupancy_percent'] or 0)
+            hostel_bars.append({
+                'name': h['name'],
+                'occupancy_percent': hpct,
+                'total_beds': ht if ht > 0 else h['total_beds'],
+                'occupied_beds': ho,
+            })
+
+        if total_beds_db > 0:
+            total_beds = total_beds_db
+            occupied_beds = occupied_beds_db
+            available_beds = available_beds_db
+        else:
+            total_beds = sum(h['total_beds'] for h in hostels_qs)
+            available_beds = sum(h['beds_available'] for h in hostels_qs)
+            occupied_beds = max(0, total_beds - available_beds)
+
+        occupancy_pct = round((occupied_beds / total_beds) * 100, 1) if total_beds else 0.0
+        accessible_count = accessible_avail_db or accessible_total_db or 0
+
+        # Single aggregate query for all Application KPIs
+        week_ago = timezone.now() - timedelta(days=7)
+        app_agg = Application.objects.aggregate(
+            total=Count('id'),
+            this_week=Count('id', filter=Q(submitted_at__gte=week_ago)),
+            pending=Count('id', filter=Q(status__in=['submitted', 'under_review'])),
+            missing_docs=Count('id', filter=Q(document_verified=False) & ~Q(status='in_progress')),
+        )
+        app_count = app_agg['total'] or 0
+        apps_this_week = app_agg['this_week'] or 0
+        pending_review = app_agg['pending'] or 0
+        missing_docs_count = app_agg['missing_docs'] or 0
+
+        latest_draft = (
+            AllocationRun.objects.exclude(status='published')
+            .order_by('-created_at')
+            .values('run_id', 'exceptions_count')
+            .first()
+        )
+        draft_exceptions = latest_draft['exceptions_count'] if latest_draft else 0
+        draft_run_id = latest_draft['run_id'] if latest_draft else None
+
+        attention_total = draft_exceptions + pending_review + inventory_conflicts
+
+        cycles_rows = list(
+            AllocationCycle.objects.order_by('-is_active', '-window_open')
+            .values('academic_year', 'is_active')
+        )
+        active_cycle_year = next(
+            (c['academic_year'] for c in cycles_rows if c['is_active']),
+            cycles_rows[0]['academic_year'] if cycles_rows else '2025/26',
+        )
+        all_cycles = [c['academic_year'] for c in cycles_rows] or [active_cycle_year]
+
+        recent_logs_qs = list(AuditLog.objects.order_by('-timestamp')[:5])
+        recent_logs_serialized = [
+            {
+                'action': log.action,
+                'actor': log.actor,
+                'time_ago': f"{timesince(log.timestamp)} ago",
+            }
+            for log in recent_logs_qs
+        ]
+
+        snapshot = {
+            'hostels': hostel_bars,
+            'hostel_count': len(hostels_qs),
+            'total_beds': f"{total_beds:,}",
+            'occupied_beds': f"{occupied_beds:,}",
+            'available_beds': f"{available_beds:,}",
+            'accessible_count': accessible_count,
+            'occupancy_pct': occupancy_pct,
+            'applications_count': f"{app_count:,}",
+            'apps_this_week': apps_this_week,
+            'pending_review': pending_review,
+            'missing_docs_count': missing_docs_count,
+            'draft_run_id': draft_run_id,
+            'draft_exceptions': draft_exceptions,
+            'inventory_conflicts': inventory_conflicts,
+            'attention_total': attention_total,
+            'active_cycle_year': active_cycle_year,
+            'cycle_years': all_cycles,
+            'recent_logs': recent_logs_qs,
+            'recent_logs_serialized': recent_logs_serialized,
+        }
+        cache.set('admin_overview_live_snapshot', snapshot, 60)
+
+    result = dict(snapshot)
+    result.update({
         'date_label': date_label,
         'greeting': greeting,
         'admin_display_name': display_name,
-        'hostels': hostel_bars,
-        'hostel_count': len(hostels_qs),
-        'total_beds': f"{total_beds:,}",
-        'occupied_beds': f"{occupied_beds:,}",
-        'available_beds': f"{available_beds:,}",
-        'accessible_count': accessible_count,
-        'occupancy_pct': occupancy_pct,
-        'applications_count': f"{app_count:,}",
-        'apps_this_week': apps_this_week,
-        'pending_review': pending_review,
-        'missing_docs_count': missing_docs_count,
-        'draft_run_id': draft_run_id,
-        'draft_exceptions': draft_exceptions,
-        'inventory_conflicts': inventory_conflicts,
-        'attention_total': attention_total,
-        'active_cycle_year': active_cycle.academic_year if active_cycle else '2025/26',
-        'cycle_years': all_cycles,
-        'recent_logs': recent_logs_qs,
-        'recent_logs_serialized': recent_logs_serialized,
         'updated_at': now.strftime('%H:%M:%S'),
-    }
+    })
+    return result
 
 
 @admin_required
@@ -579,103 +622,127 @@ def placeholder_view(request, section):
 def reports_view(request):
     ctx = get_base_context(request, 'reports', is_admin=True)
 
-    # 100% real database-computed P03 analytics (no mock fallback data)
-    from django.db.models import Count, Q
-    from housing.models import WaitlistEntry
-    hostels_data = []
-    db_occupancy_by_hostel = []
-    for h in Hostel.objects.filter(is_active=True).order_by('name'):
-        agg = Bed.objects.filter(room__hostel=h).aggregate(
-            total=Count('id'),
-            occupied=Count('id', filter=Q(status='occupied')),
-            available=Count('id', filter=Q(status='available')),
-            accessible=Count('id', filter=Q(is_accessible=True)),
+    # Signal-invalidated 60s cache (cleared immediately on any DB write via housing/signals.py)
+    report_snapshot = cache.get('admin_reports_snapshot')
+    if report_snapshot is None:
+        from django.db.models import Count, Q
+        from housing.models import WaitlistEntry
+
+        hostels_qs = list(
+            Hostel.objects.filter(is_active=True)
+            .order_by('name')
+            .values('id', 'name', 'room_summary')
         )
-        t = agg['total'] or 0
-        o = agg['occupied'] or 0
-        a = agg['available'] or 0
-        acc = agg['accessible'] or 0
-        pct = round((o / t) * 100, 1) if t else 0.0
-        hostels_data.append({
-            'name': h.name,
-            'type': h.room_summary or 'Campus Residence',
-            'total': t,
-            'occupied': o,
-            'avail': a,
-            'pct': pct,
-            'accessible': acc,
-        })
-        db_occupancy_by_hostel.append({
-            'name': h.name, 'total': t, 'occupied': o,
-            'available': a, 'accessible': acc, 'pct': pct,
-        })
+        # Single GROUP BY query replaces N+1 per-hostel Bed aggregates
+        bed_by_hostel = {
+            row['room__hostel_id']: row
+            for row in Bed.objects.values('room__hostel_id').annotate(
+                total=Count('id'),
+                occupied=Count('id', filter=Q(status='occupied')),
+                available=Count('id', filter=Q(status='available')),
+                accessible=Count('id', filter=Q(is_accessible=True)),
+            )
+        }
 
-    total_cap = sum(h['total'] for h in hostels_data)
-    total_occ = sum(h['occupied'] for h in hostels_data)
-    total_avail = sum(h['avail'] for h in hostels_data)
-    overall_pct = round((total_occ / total_cap) * 100, 1) if total_cap else 0.0
+        hostels_data = []
+        db_occupancy_by_hostel = []
+        for h in hostels_qs:
+            agg = bed_by_hostel.get(h['id']) or {}
+            t = agg.get('total') or 0
+            o = agg.get('occupied') or 0
+            a = agg.get('available') or 0
+            acc = agg.get('accessible') or 0
+            pct = round((o / t) * 100, 1) if t else 0.0
+            hostels_data.append({
+                'name': h['name'],
+                'type': h['room_summary'] or 'Campus Residence',
+                'total': t,
+                'occupied': o,
+                'avail': a,
+                'pct': pct,
+                'accessible': acc,
+            })
+            db_occupancy_by_hostel.append({
+                'name': h['name'], 'total': t, 'occupied': o,
+                'available': a, 'accessible': acc, 'pct': pct,
+            })
 
-    db_occupancy_by_room_type = list(
-        Bed.objects.values('room__room_type').annotate(
+        total_cap = sum(h['total'] for h in hostels_data)
+        total_occ = sum(h['occupied'] for h in hostels_data)
+        total_avail = sum(h['avail'] for h in hostels_data)
+        overall_pct = round((total_occ / total_cap) * 100, 1) if total_cap else 0.0
+
+        db_occupancy_by_room_type = list(
+            Bed.objects.values('room__room_type').annotate(
+                total=Count('id'),
+                occupied=Count('id', filter=Q(status='occupied')),
+            ).order_by('room__room_type')
+        )
+
+        # Single aggregate query for AllocationRecord preference breakdown
+        rec_agg = AllocationRecord.objects.aggregate(
             total=Count('id'),
-            occupied=Count('id', filter=Q(status='occupied')),
-        ).order_by('room__room_type')
-    )
+            first=Count('id', filter=Q(preference_matched='1st choice')),
+            second=Count('id', filter=Q(preference_matched='2nd choice')),
+            third=Count('id', filter=Q(preference_matched='3rd choice')),
+        )
+        total_recs = rec_agg['total'] or 0
+        first_recs = rec_agg['first'] or 0
+        second_recs = rec_agg['second'] or 0
+        third_recs = rec_agg['third'] or 0
+        db_first_choice_rate = round((first_recs / total_recs) * 100, 1) if total_recs else 0.0
+        db_second_choice_rate = round((second_recs / total_recs) * 100, 1) if total_recs else 0.0
+        db_third_choice_rate = round((third_recs / total_recs) * 100, 1) if total_recs else 0.0
 
-    total_recs = AllocationRecord.objects.count()
-    first_recs = AllocationRecord.objects.filter(preference_matched='1st choice').count()
-    second_recs = AllocationRecord.objects.filter(preference_matched='2nd choice').count()
-    third_recs = AllocationRecord.objects.filter(preference_matched='3rd choice').count()
-    db_first_choice_rate = round((first_recs / total_recs) * 100, 1) if total_recs else 0.0
-    db_second_choice_rate = round((second_recs / total_recs) * 100, 1) if total_recs else 0.0
-    db_third_choice_rate = round((third_recs / total_recs) * 100, 1) if total_recs else 0.0
+        db_overrides_by_warden = list(
+            Override.objects.values('overridden_by__username')
+            .annotate(count=Count('id'))
+            .order_by('-count')
+        )
 
-    db_overrides_by_warden = list(
-        Override.objects.values('overridden_by__username')
-        .annotate(count=Count('id'))
-        .order_by('-count')
-    )
+        db_waitlist_movement = dict(
+            WaitlistEntry.objects.values_list('status').annotate(c=Count('id'))
+        )
 
-    db_waitlist_movement = dict(
-        WaitlistEntry.objects.values_list('status').annotate(c=Count('id'))
-    )
+        acc_apps = Application.objects.filter(accessibility_required=True).count()
+        acc_assigned = AllocationRecord.objects.filter(
+            student__applications__accessibility_required=True,
+            bed__is_accessible=True,
+        ).distinct().count()
+        db_accessibility_pct = round((acc_assigned / acc_apps) * 100, 1) if acc_apps else 100.0
 
-    acc_apps = Application.objects.filter(accessibility_required=True).count()
-    acc_assigned = AllocationRecord.objects.filter(
-        student__applications__accessibility_required=True,
-        bed__is_accessible=True,
-    ).distinct().count()
-    db_accessibility_pct = round((acc_assigned / acc_apps) * 100, 1) if acc_apps else 100.0
+        db_yoy_runs = list(
+            AllocationRun.objects.order_by('-created_at')
+            .values('run_id', 'title', 'status', 'allocated_count', 'top_preference_percent', 'waitlisted_count')[:5]
+        )
 
-    db_yoy_runs = list(
-        AllocationRun.objects.order_by('-created_at')
-        .values('run_id', 'title', 'status', 'allocated_count', 'top_preference_percent', 'waitlisted_count')[:5]
-    )
+        report_snapshot = {
+            'hostels_data': hostels_data,
+            'total_cap': f"{total_cap:,}",
+            'total_occ': f"{total_occ:,}",
+            'total_avail': f"{total_avail:,}",
+            'overall_pct': overall_pct,
+            'pref_first_pct': db_first_choice_rate,
+            'pref_first_count': f"{first_recs:,}",
+            'pref_second_pct': db_second_choice_rate,
+            'pref_second_count': f"{second_recs:,}",
+            'pref_third_pct': db_third_choice_rate,
+            'pref_third_count': f"{third_recs:,}",
+            'overrides_total': sum(r['count'] for r in db_overrides_by_warden),
+            'accessibility_requests': acc_apps,
+            'accessibility_allocated': acc_assigned,
+            'accessibility_compliance_pct': db_accessibility_pct,
+            'avg_turnaround_days': 0.0,
+            'benchmark_reduction_pct': 0.0,
+            'db_occupancy_by_hostel': db_occupancy_by_hostel,
+            'db_occupancy_by_room_type': db_occupancy_by_room_type,
+            'db_overrides_by_warden': db_overrides_by_warden,
+            'db_waitlist_movement': db_waitlist_movement,
+            'db_yoy_runs': db_yoy_runs,
+        }
+        cache.set('admin_reports_snapshot', report_snapshot, 60)
 
-    ctx.update({
-        'hostels_data': hostels_data,
-        'total_cap': f"{total_cap:,}",
-        'total_occ': f"{total_occ:,}",
-        'total_avail': f"{total_avail:,}",
-        'overall_pct': overall_pct,
-        'pref_first_pct': db_first_choice_rate,
-        'pref_first_count': f"{first_recs:,}",
-        'pref_second_pct': db_second_choice_rate,
-        'pref_second_count': f"{second_recs:,}",
-        'pref_third_pct': db_third_choice_rate,
-        'pref_third_count': f"{third_recs:,}",
-        'overrides_total': Override.objects.count(),
-        'accessibility_requests': acc_apps,
-        'accessibility_allocated': acc_assigned,
-        'accessibility_compliance_pct': db_accessibility_pct,
-        'avg_turnaround_days': 0.0,
-        'benchmark_reduction_pct': 0.0,
-        'db_occupancy_by_hostel': db_occupancy_by_hostel,
-        'db_occupancy_by_room_type': db_occupancy_by_room_type,
-        'db_overrides_by_warden': db_overrides_by_warden,
-        'db_waitlist_movement': db_waitlist_movement,
-        'db_yoy_runs': db_yoy_runs,
-    })
+    ctx.update(report_snapshot)
     return render(request, 'admin_panel/reports.html', ctx)
 
 @admin_required

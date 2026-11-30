@@ -204,8 +204,8 @@
         }
     }
 
-    // Refresh every 15s and immediately on Socket.IO live events
-    setInterval(refreshAdminOverviewLive, 15000);
+    // Socket.IO event-driven updates with a gentle 60s fallback
+    setInterval(refreshAdminOverviewLive, 60000);
     window.addEventListener('load', function() {
         if (window.nestoraSocket) {
             ['bed_updated', 'new_activity', 'allocations_published'].forEach(function(evt) {
