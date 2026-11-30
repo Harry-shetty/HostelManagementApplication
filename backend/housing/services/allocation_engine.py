@@ -1,7 +1,6 @@
 import math
 import random
 from collections import defaultdict
-from datetime import timedelta
 from typing import Callable, Dict, List, Optional, Tuple
 
 from django.db import transaction
@@ -9,7 +8,7 @@ from django.utils import timezone
 
 from housing.models import (
     AllocationCycle, AllocationRecord, AllocationRun, Application,
-    ApplicationPreference, Bed, Hostel, RoommateProfile, Student, WaitlistEntry,
+    Bed, RoommateProfile, Student, WaitlistEntry,
 )
 from housing.services.compatibility import compute_pairwise_compatibility, get_compatibility_weights
 from housing.services.eligibility import evaluate_application_eligibility

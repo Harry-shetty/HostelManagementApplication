@@ -950,7 +950,7 @@
                         <span class="theme-icon-dark">{% icon 'moon' 17 %}</span>
                     </button>
                     <a href="{% if is_admin %}{% url 'draft' %}{% else %}{% url 'hostels' %}{% endif %}" class="icon-btn search-toggle" aria-label="Search">{% icon 'search' %}</a>
-                    <a href="{% if is_admin %}{% url 'placeholder' 'audit' %}{% else %}{% url 'placeholder' 'notifications' %}{% endif %}" class="icon-btn has-dot" aria-label="Notifications">
+                    <a href="{% if is_admin %}{% url 'audit' %}{% else %}{% url 'status' %}{% endif %}" class="icon-btn has-dot" aria-label="Notifications">
                         {% icon 'bell' %}
                     </a>
                     <a href="{% if is_admin %}{% url 'admin-profile' %}{% else %}{% url 'student-profile' %}{% endif %}" title="My Profile" style="text-decoration: none; display: flex; align-items: center;">

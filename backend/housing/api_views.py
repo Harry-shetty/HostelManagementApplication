@@ -7,13 +7,12 @@ from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from housing.models import (
-    AllocationApproval, AllocationCycle, AllocationLetter, AllocationRecord,
+    AllocationApproval, AllocationCycle, AllocationRecord,
     AllocationRun, Application, AuditLog, Bed, Block, Hostel, Override,
-    Room, Student, WaitlistEntry,
+    Room, WaitlistEntry,
 )
 from housing.services.allocation_engine import run_allocation_engine
 from housing.services.notifications import notify_event

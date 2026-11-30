@@ -11,7 +11,7 @@ from django.core.cache import cache
 
 from housing.models import (
     Hostel, Room, Bed, Student, Application, ApplicationPreference, AllocationCycle,
-    RoommateProfile, RoommateSuggestion, Notification,
+    RoommateProfile, RoommateSuggestion,
     AllocationLetter, RoomChangeRequest, AllocationRun, AuditLog
 )
 from housing.decorators import student_required

@@ -15,11 +15,11 @@ import re
 import hashlib
 
 from housing.models import (
-    Hostel, Block, Student, Room, Bed, AllocationCycle, AllocationRun,
+    Hostel, Student, Room, Bed, AllocationCycle, AllocationRun,
     AllocationRecord, Override, AuditLog, UserProfile, AllocationApproval,
     AllocationLetter, Application
 )
-from housing.decorators import admin_required, dean_or_admin_required
+from housing.decorators import admin_required
 from housing.views import get_base_context, invalidate_allocation_caches
 
 def _compute_admin_overview_metrics(user):
