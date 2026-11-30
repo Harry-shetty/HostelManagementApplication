@@ -989,7 +989,7 @@ img, svg, canvas, video {
 
 .floor-map-sizer {
   position: relative;
-  width: 100%;
+  margin-inline: auto;
 }
 
 .floor-map-canvas {
@@ -997,6 +997,22 @@ img, svg, canvas, video {
   min-width: 680px;
   transform-origin: top left;
   transition: transform 180ms var(--ease-out);
+}
+
+[data-theme="dark"] .floor-map {
+  background-color: #0d1a14 !important;
+  background-image:
+    linear-gradient(rgba(200, 241, 105, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(200, 241, 105, 0.05) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+  border: 1px solid #1e352a !important;
+}
+
+[data-theme="dark"] .corridor-label,
+[data-theme="dark"] .map-utilities span {
+  background: #13251d !important;
+  border-color: #244033 !important;
+  color: #9cb3a8 !important;
 }
 
 /* Preserve exact architectural 4-column room alignment across ALL screen sizes */

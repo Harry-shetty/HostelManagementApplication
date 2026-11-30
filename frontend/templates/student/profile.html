@@ -393,7 +393,11 @@
             if (pctEl) pctEl.textContent = Math.round(studentZoomScale * 100) + '%';
         }
         window.studentBedmapZoom = function(delta) { applyStudentZoom(studentZoomScale + delta); };
-        window.studentBedmapZoomReset = function() { applyStudentZoom(1); };
+        window.studentBedmapZoomReset = function() {
+            applyStudentZoom(1);
+            const viewport = document.getElementById('student-floor-viewport');
+            if (viewport) viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
+        };
         window.studentBedmapZoomFit = function() {
             const viewport = document.getElementById('student-floor-viewport');
             const canvas = document.getElementById('student-floor-canvas');
@@ -401,6 +405,7 @@
             const avail = viewport.clientWidth - 4;
             const natural = canvas.offsetWidth || 680;
             applyStudentZoom(avail < natural ? (avail / natural) : 1);
+            viewport.scrollLeft = 0;
         };
         window.addEventListener('load', window.studentBedmapZoomFit);
         window.addEventListener('resize', function() {
