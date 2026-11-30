@@ -169,13 +169,33 @@ p {
 /* Remove distracting continuous/page-load animations on Operate screens */
 .sidebar {
   animation: none !important;
-  height: 72px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
 }
 
-.app main {
-  padding-top: 72px;
+@media (min-width: 801px) {
+  .sidebar {
+    height: 72px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+  }
+
+  .app main {
+    padding-top: 72px;
+  }
+}
+
+@media (max-width: 800px) {
+  .sidebar {
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    overflow-y: auto !important;
+    border-bottom: none !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  }
+
+  .app main {
+    padding-top: 0 !important;
+  }
 }
 
 .hero-icon {
