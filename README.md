@@ -1,20 +1,20 @@
-# Nestora — University Student Housing & Allocation System
+# Nestora — University Student Housing & Allocation System (P03 Track P)
 
 <p align="center">
   <img src="frontend/static/logo.svg" alt="Nestora Logo" width="88" height="88">
 </p>
 
 <p align="center">
-  <strong>An intelligent, university-grade student housing management, roommate compatibility matching, and quota allocation platform.</strong>
+  <strong>A university-grade student housing management, privacy-preserving roommate compatibility matching, and deterministic quota allocation platform built on Django + PostgreSQL + Celery + Redis.</strong>
 </p>
 
 <p align="center">
-  <a href="#features"><img src="https://img.shields.io/badge/Django-5.1-092E20?style=for-the-badge&logo=django&logoColor=white" alt="Django"></a>
-  <a href="#features"><img src="https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"></a>
-  <a href="#features"><img src="https://img.shields.io/badge/PostgreSQL-Neon_Cloud-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"></a>
-  <a href="#features"><img src="https://img.shields.io/badge/Real--Time-Socket.IO-010101?style=for-the-badge&logo=socketdotio&logoColor=white" alt="Socket.IO"></a>
-  <a href="#features"><img src="https://img.shields.io/badge/Theme-Light%20%26%20Dark%20Mode-c8f169?style=for-the-badge&logoColor=103a2e" alt="Theme Support"></a>
-  <a href="#license"><img src="https://img.shields.io/badge/License-Academic%20Use-green?style=for-the-badge" alt="License"></a>
+  <a href="#key-features"><img src="https://img.shields.io/badge/Django-5.x-092E20?style=for-the-badge&logo=django&logoColor=white" alt="Django"></a>
+  <a href="#key-features"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"></a>
+  <a href="#database-configuration"><img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"></a>
+  <a href="#key-features"><img src="https://img.shields.io/badge/Celery%20%2B%20Redis-Async%20Engine-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Celery + Redis"></a>
+  <a href="#live-synchronization--socketio"><img src="https://img.shields.io/badge/Real--Time-Socket.IO-010101?style=for-the-badge&logo=socketdotio&logoColor=white" alt="Socket.IO"></a>
+  <a href="#testing-benchmark--quality-assurance"><img src="https://img.shields.io/badge/Tests-50%20Passing-174c3c?style=for-the-badge" alt="Tests Passing"></a>
 </p>
 
 ---
@@ -22,138 +22,146 @@
 ## Table of Contents
 
 - [Overview](#overview)
-- [Key Features](#key-features)
+- [Key Features (Modules M1–M9)](#key-features-modules-m1m9)
 - [System Architecture](#system-architecture)
-- [User Roles & Access Control](#user-roles--access-control)
+- [User Roles & 6-Role Access Control](#user-roles--6-role-access-control)
+- [P03 REST API v1](#p03-rest-api-v1)
 - [Live Synchronization & Socket.IO](#live-synchronization--socketio)
-- [Theme Engine (Light & Dark Mode)](#theme-engine-light--dark-mode)
+- [Design System & Theme Engine](#design-system--theme-engine)
 - [Quick Start Guide](#quick-start-guide)
+- [Docker Compose Deployment](#docker-compose-deployment)
 - [Database Configuration](#database-configuration)
-- [Testing & Quality Assurance](#testing--quality-assurance)
+- [Testing, Benchmark & Quality Assurance](#testing-benchmark--quality-assurance)
 - [Directory Structure](#directory-structure)
-- [Security & Governance](#security--governance)
+- [Governance & Documentation](#governance--documentation)
 - [License](#license)
 
 ---
 
 ## Overview
 
-**Nestora** is a single-tenant, modular web application built for higher-education residential governance. It replaces archaic paper-based forms and spreadsheet tracking with an auditable, algorithmically governed platform that addresses:
+**Nestora** implements the **P03 – Hostel Allocation & Roommate Matching (Track P: Django + PostgreSQL)** specification. It replaces manual forms and spreadsheet rosters with an auditable, deterministic, and privacy-by-design residential housing platform:
 
-1. **Student Housing Discovery:** Search, filter, and inspect campus dormitories with real-time seat inventory, floor amenities, and price tier structures.
-2. **Roommate Compatibility Profiling:** Privacy-by-design questionnaire calculating compatibility scores across sleep schedules, cleanliness, noise tolerances, and study habits.
-3. **Application Lifecycle & Mandatory Prerequisite Barrier:** Step-by-step application wizard guarded by prerequisite locks preventing premature submissions without roommate profiling.
-4. **Administrative Allocation Engine:** Seed-locked algorithmic draft batches (`reproducibility_seed`) with automated exception reporting and audit trails.
-5. **Post-Allocation Governance:** Digitally signed official allotment letters, real-time spatial bed map, and hostel change cart with instant ledger reconciliations.
+1. **Hierarchical Inventory & Bulk Import (M1):** Manage `Hostel → Block → Room → Bed` hierarchies with separate accessibility attributes (`is_accessible`) and atomic CSV bulk imports with row-level error reporting.
+2. **Multi-Cycle Configuration & Document Verification (M2):** Configure intake cycles with open/close windows, quota percentages, priority weights, and staff document verification queues.
+3. **Rule-Based Eligibility Engine (M3):** Automatically evaluate enrolment status, fee category, programme conditions, document verification, and cycle windows with structured `eligibility_reasons`.
+4. **Encrypted Roommate Profiling & Consent Deletion (M4–M5):** Store student lifestyle answers encrypted at rest (Fernet `LIFESTYLE_ENCRYPTION_KEY`), compute 0–100 pairwise compatibility scores without ever exposing raw answers to other students, and support one-click consent withdrawal & permanent deletion.
+5. **Deterministic Seeded Allocation Engine on Celery (M6):** Run reproducible (`random.Random(seed)`), zero-hard-constraint-violation allocations asynchronously on Celery + Redis with live progress tracking and per-student `assignment_explanation`.
+6. **Drag-to-Reassign Bed Map, Overrides & Auto-Waitlist (M7–M8):** Visually drag assigned students onto vacant beds with mandatory override reasons, hostel-scoped warden permissions, immutable `Override`/`AuditLog` records, and automatic waiting-list promotion on bed vacancy.
+7. **Approval-Gated Publication, WeasyPrint PDFs & REST API v1 (M9):** Enforce formal `AllocationApproval` before publication, stream official PDF allocation letters via WeasyPrint, dispatch multi-channel notifications (In-App/Email/SMS), and expose `/api/v1/` endpoints (including P04 occupancy integration).
 
 ---
 
-## Key Features
+## Key Features (Modules M1–M9)
 
-### 🏢 Student Portal
-- **Hostel Catalog & Explorer:** Real-time search with filter facets by bathroom style, catering options, AC cooling, and semester budgets.
-- **Roommate Matching Engine:** Multi-factor lifestyle questionnaire with encrypted responses and voluntary match browsing.
-- **Prerequisite Application Gate:** Full barrier preventing application access until roommate habits are confirmed.
-- **6-Step Application Wizard:** Profile verification, eligibility criteria, hostel priority rankings, room preferences, document uploads, and final submission.
-- **Allocation Status Tracker:** Real-time status pipeline (*Submitted → Under Review → Allocated / Waitlisted*), official allotment download, and room change appeals.
-- **Hostel Change & Cart Settlement:** Self-service room reassignment request with real-time ledger differential calculations.
+### Student Portal
+- **Unified Main Page (`Find a Hostel` — `/hostels/`):** Combines the active intake cycle hero, application deadline, 5-stage application progress tracker, 4 summary KPIs, and interactive campus hostel discovery with live bed availability.
+- **Privacy-Preserving Roommate Matching (`/roommate/`):** Encrypted lifestyle questionnaire; once completed, displays the student's saved questions and answers with per-question **Edit** buttons (pre-filled) and **Withdraw consent & delete data**. Other students only see compatibility scores and high-level themes.
+- **6-Step Housing Application Wizard (`/application/`):** Enforces open cycle window (`window_open <= now <= window_close`), roommate quiz prerequisite, ranked hostel & room-type preferences, accessibility flag, preferred roommate, and supporting document upload.
+- **Allocation Status & WeasyPrint PDF Letters (`/status/`, `/status/letter/pdf/`):** Track allocation progress, view HTML letters, download official WeasyPrint PDFs, and submit post-allocation room/seater change requests (`/hostel-change/`).
+- **Read-Only Campus Bed Map on Profile (`/profile/`):** View campus floor plans and live bed statuses (`Available`, `Occupied`, `Reserved`, `Accessible`, plus `Your Assigned Bed` highlight) with strict PII isolation (other students' identities are never exposed).
 
-### 🛡️ Warden Administrator Workspace
-- **Executive Operations Dashboard:** Real-time KPIs for campus bed occupancy, quota allocations, medical exception counts, and pending transfers.
-- **Interactive Visual Bed Map:** Spatial floor-by-floor room grid showing student names, occupancy status (Occupied, Reserved, Vacant), and instant bed swap actions.
-- **Draft Allocation Review:** Algorithmic run audits, manual override controls, student profile deep-dives, and one-click bulk allotment publishing.
-- **Allocation Run Governance:** Historical run records (`AR-2025-04`), reproducibility seed verification, policy rule sets, and unallocated queue triage.
-- **Immutable Audit Trail:** Append-only transaction logging tracking administrative overrides, room swaps, and application status changes.
+### Warden & Administrative Workspace (`/admin-workspace/`)
+- **Executive Operations Dashboard:** Live campus occupancy KPIs, quota distribution, exception counts, and activity feed.
+- **Inventory CRUD & CSV Bulk Import (`/admin-workspace/inventory/manage/`):** Full CRUD for Hostels, Blocks, Rooms, and Beds plus atomic `bulk_create()` CSV import.
+- **Cycles & Eligibility Rules (`/admin-workspace/cycles/`):** Configure application windows, quotas, and structured eligibility rules.
+- **Document Verification Queue (`/admin-workspace/documents/`):** Approve or reject uploaded student documents with recorded reasons.
+- **Interactive Drag-to-Reassign Bed Map (`/admin-workspace/inventory/`):** Spatial floor-by-floor bed grid with HTML5 drag-and-drop reassignment, mandatory override reason modal, hard-constraint validation, and Socket.IO live sync.
+- **Async Allocation Runs & Draft Review (`/admin-workspace/runs/`, `/admin-workspace/draft/`):** Dispatch deterministic Celery runs with seed locks, live progress polling, exception triage, approval-gated publishing, and immutable audit trails (`/admin-workspace/audit/`).
 
 ---
 
 ## System Architecture
-
-Nestora follows a strict **Separation of Concerns (SoC)** separating core domain logic, student workflows, admin workspaces, and frontend assets into decoupled modules:
 
 ```text
                                  [ Client Browser ]
                                          │
                    ┌─────────────────────┴─────────────────────┐
                    ▼                                           ▼
-          [ HTTP / REST APIs ]                        [ WebSocket Engine ]
-            (Django WSGI)                              (python-socketio)
+        [ HTTP / P03 REST API v1 ]                    [ WebSocket Engine ]
+          (Django WSGI / Gunicorn)                     (python-socketio)
                    │                                           │
        ┌───────────┴───────────┐                               │
        ▼                       ▼                               ▼
  [ Student App ]        [ Admin Portal ]             [ Real-Time Events ]
- (Hostels, Quiz,        (Bed Map, Runs,              (Live Bed Reassignments,
-  Application)           Draft Review)                Toast Notifications)
+ (Hostels, Quiz,        (M1-M9 Consoles,             (Live Bed Map Sync,
+  Wizard, Profile)       Bed Map, Runs)               Toast Notifications)
        │                       │                               │
        └───────────┬───────────┘                               │
                    ▼                                           │
-         [ Housing Domain Core ] ◄─────────────────────────────┘
-         (Models, Guards, Signals, RBAC)
-                   │
-                   ▼
-         [ PostgreSQL / SQLite3 ]
+         [ Housing Domain Core & Services ] ◄──────────────────┘
+         (Models, RBAC, Eligibility, Compatibility,
+          Deterministic Engine, Waitlist, Notifications)
+                   │                           │
+                   ▼                           ▼
+      [ PostgreSQL 16 / SQLite3 ]     [ Celery Worker + Redis ]
+      (Fernet Encrypted Columns,      (Async 8,000-Bed Allocation
+       Unique Constraints, Audit)      & Progress Reporting)
 ```
 
 ---
 
-## User Roles & Access Control
+## User Roles & 6-Role Access Control
 
-Nestora implements strict **Role-Based Access Control (RBAC)** enforced through Django decorators (`@student_required`, `@admin_required`) and session role validation.
+Nestora enforces a **6-role RBAC matrix** in `backend/housing/decorators.py` across both HTML views and `/api/v1/` endpoints:
 
-| Feature / Route | Student Portal (`student`) | Warden Admin (`admin`) | Django Superuser |
-| :--- | :---: | :---: | :---: |
-| **Browse Hostels (`/hostels/`)** | ✅ Allowed | ✅ Allowed | ✅ Allowed |
-| **Roommate Matching (`/roommate/`)** | ✅ Allowed | ❌ Denied (403) | ✅ Allowed |
-| **Housing Application (`/application/`)** | ✅ Allowed | ❌ Denied (403) | ✅ Allowed |
-| **Allocation Status (`/status/`)** | ✅ Allowed | ❌ Denied (403) | ✅ Allowed |
-| **Hostel Change Cart (`/hostel-change/`)** | ✅ Allowed | ❌ Denied (403) | ✅ Allowed |
-| **Warden Dashboard (`/admin-workspace/`)** | ❌ Blocked (403) | ✅ Allowed | ✅ Allowed |
-| **Interactive Bed Map (`/bedmap/`)** | ❌ Blocked (403) | ✅ Allowed | ✅ Allowed |
-| **Draft Allocation Review (`/draft/`)** | ❌ Blocked (403) | ✅ Allowed | ✅ Allowed |
-| **Allocation Governance Runs (`/runs/`)** | ❌ Blocked (403) | ✅ Allowed | ✅ Allowed |
-| **Django Admin Site (`/django-admin/`)** | ❌ Blocked (403) | ✅ Allowed | ✅ Allowed |
+| Role | Code | Username | Password | Scope & Permissions |
+| :--- | :--- | :--- | :--- | :--- |
+| **Student** | `student` | `student` *(or `STU-204810`)* | `student123` | Student portal only (`/hostels/`, `/roommate/`, `/application/`, `/status/`, `/profile/`). Blocked (`403`) from admin workspace. |
+| **Chief Warden** | `chief_warden` | `admin` | `admin123` | Campus-wide draft review, cross-hostel overrides, approval-gated publication, runs, audit logs, and reports. |
+| **Hostel Warden** | `warden` | `warden` | `warden123` | Scoped strictly to their `assigned_hostel` (e.g. Boys Hostel 1) for bed map overrides, draft review, and publication. |
+| **Hostel Admin** | `hostel_admin` | `hostel_admin` | `hostel123` | Inventory CRUD (Hostels/Blocks/Rooms/Beds), CSV bulk import, cycle configuration, and document verification queue. |
+| **Dean** | `dean` | `dean` | `dean123` | **Read-only** access to executive overview, reports/analytics, audit logs, and read-only `/api/v1/` views. Mutating requests return `403`. |
+| **System Admin** | `sys_admin` | `sys_admin` | `sysadmin123` | Full platform administration, all modules, and Django Admin (`/django-admin/`). |
 
-### Default Demo Credentials
+All 6 demo accounts are available as **1-click quick-fill pills** on `/login/`.
 
-| Role | Username | Password | Default Landing Page |
-| :--- | :--- | :--- | :--- |
-| **Student** | `student` *(or `STU-204810`)* | `student123` | `http://127.0.0.1:8000/` |
-| **Warden Admin** | `admin` | `admin123` | `http://127.0.0.1:8000/admin-workspace/` |
+---
+
+## P03 REST API v1
+
+Mounted under `/api/v1/` (`backend/housing/api_urls.py`):
+
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` / `POST` | `/api/v1/inventory/hostels/` | List / create hostels |
+| `GET` / `POST` | `/api/v1/inventory/blocks/` | List / create blocks |
+| `GET` / `POST` | `/api/v1/inventory/rooms/` | List / create rooms |
+| `GET` / `POST` | `/api/v1/inventory/beds/` | List / create beds |
+| `GET` | `/api/v1/inventory/occupancy/` | Real-time occupancy summary (P04 integration) |
+| `GET` / `POST` | `/api/v1/cycles/<cycle_id>/applications/` | List / submit cycle applications |
+| `POST` | `/api/v1/cycles/<cycle_id>/allocate/` | Trigger deterministic allocation run |
+| `GET` | `/api/v1/drafts/<run_id>/` | Inspect draft run & assignment explanations |
+| `POST` | `/api/v1/drafts/<run_id>/override/` | Execute audited manual override (requires reason) |
+| `POST` | `/api/v1/drafts/<run_id>/publish/` | Approval-gated publication (fails without approval) |
+| `GET` | `/api/v1/waitlist/` | Inspect active waiting-list queue |
 
 ---
 
 ## Live Synchronization & Socket.IO
 
-Nestora features bi-directional event distribution via **python-socketio**:
-
-- **Real-Time Bed Map Sync:** Whenever an administrator overrides a bed assignment or approves an allotment, the change reflects on all active screens without refreshing.
-- **Global Toast Broadcaster:** Dynamic notification toasts inform students and wardens of allotment publications and waitlist promotions.
-- **Activity Stream:** Live audit feed tracks actions across the residential campus in real time.
-- **Live Connection Pill:** Active heartbeat indicator displays real-time connectivity status.
+- **Real-Time Bed Map Sync:** Bed reassignments and vacancy promotions broadcast immediately across active sessions via `python-socketio`.
+- **Global Toast Broadcaster:** Students and staff receive instant notifications for allocation publications, document decisions, and waitlist promotions.
+- **Activity Stream:** Live audit feed updates across administrative workspaces.
 
 ---
 
-## Theme Engine (Light & Dark Mode)
+## Design System & Theme Engine
 
-Nestora includes a zero-dependency, high-contrast theme switching engine built on CSS custom properties:
-
-- **Clean Light Mode (Default):** Warm Ivory background (`#f8f7f2`), pure white elevated cards (`#ffffff`), and Nestora forest green branding (`#174c3c`).
-- **Deep Forest Dark Mode:** Tailored dark night palette (`#0b1511`) with dark pine surfaces (`#12221b`) and vivid electric lime accents (`#c8f169`).
-- **Instant Persistence:** Theme preferences are stored in `localStorage` and applied before initial HTML rendering in `<head>` to prevent Flash of Unstyled Content (FOC).
-- **Accessible Controls:** Theme toggle buttons available on desktop navigation, mobile headers, and sign-in screens.
+- **Unified Design Layer (`frontend/static/css/design-system.css`):** `Plus Jakarta Sans`, `Inter`, and `JetBrains Mono` with `tabular-nums`, custom motion curves (`--ease-out`, `--ease-in-out`), tactile `:active` feedback, `@media (hover: hover)` gating, and `prefers-reduced-motion` support.
+- **Editorial Split-Screen Login (`frontend/templates/housing/login.html`):** Architectural hero paired with a clean sign-in panel and 6-role demo switcher.
+- **Light & Dark Mode:** Instant `localStorage`-persisted theme switching without Flash of Unstyled Content (FOUC).
 
 ---
 
 ## Quick Start Guide
 
 ### 1. Prerequisites
-- Python 3.10+ (Tested through Python 3.14)
-- PostgreSQL (or local SQLite for zero-config testing)
-- pip package manager
+- Python 3.12+ (tested through Python 3.14)
+- PostgreSQL 16 (or local SQLite for zero-config development)
+- Redis 7 (optional locally; Celery runs eagerly in development when `CELERY_TASK_ALWAYS_EAGER=true`)
 
 ### 2. Installation & Setup
-
-Clone the repository and install required dependencies:
 
 ```bash
 git clone https://github.com/Harry-shetty/HostelManagementApplication.git
@@ -161,15 +169,10 @@ cd HostelManagementApplication
 pip install -r requirements.txt
 ```
 
-### 3. Database Migration & Data Seeding
-
-Apply database migrations and populate realistic campus demo records:
+### 3. Migrate & Seed Demo Data
 
 ```bash
-# Run database schema migrations
 python3 manage.py migrate
-
-# Seed comprehensive demo campus data (hostels, rooms, beds, students, applications)
 python3 manage.py seed_data
 ```
 
@@ -179,49 +182,49 @@ python3 manage.py seed_data
 python3 manage.py runserver 8000
 ```
 
-Visit the application in your browser:
-- **Sign In (with 1-click demo logins):** [http://127.0.0.1:8000/login/](http://127.0.0.1:8000/login/)
-- **Student Portal:** [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
-- **Warden Admin Workspace:** [http://127.0.0.1:8000/admin-workspace/](http://127.0.0.1:8000/admin-workspace/)
-- **Django Admin Site:** [http://127.0.0.1:8000/django-admin/](http://127.0.0.1:8000/django-admin/)
+- **Sign In (6-role demo pills):** http://127.0.0.1:8000/login/
+- **Student Portal (Find a Hostel):** http://127.0.0.1:8000/hostels/
+- **Warden Admin Workspace:** http://127.0.0.1:8000/admin-workspace/
+- **Django Admin Site:** http://127.0.0.1:8000/django-admin/
+
+---
+
+## Docker Compose Deployment
+
+Launch the complete production-style stack (`postgres:16-alpine`, `redis:7-alpine`, `web` with Gunicorn + WeasyPrint system libraries, and `celery_worker`):
+
+```bash
+docker compose up --build
+```
 
 ---
 
 ## Database Configuration
 
-Nestora defaults to SQLite for immediate out-of-the-box development, and natively supports cloud-hosted PostgreSQL (Neon Database) for production workloads.
-
-Configure your database in `.env` or system environment variables:
+Nestora supports PostgreSQL (Neon / local / Docker) via `.env` and automatically falls back to SQLite (`db.sqlite3`) when `DATABASE_URL` is unset:
 
 ```env
-# Cloud / Production PostgreSQL (e.g. Neon, AWS RDS, Supabase)
-DATABASE_URL=postgresql://user:password@ep-sample-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
-
-# Or Individual Parameters
-DB_ENGINE=postgresql
-DB_NAME=nestora
-DB_USER=postgres
-DB_PASSWORD=your_password
-DB_HOST=localhost
-DB_PORT=5432
+DATABASE_URL=postgresql://user:password@host:5432/nestora?sslmode=require
+LIFESTYLE_ENCRYPTION_KEY=<fernet-base64-key>
+CELERY_BROKER_URL=redis://localhost:6379/0
+CELERY_RESULT_BACKEND=redis://localhost:6379/0
 ```
 
 ---
 
-## Testing & Quality Assurance
+## Testing, Benchmark & Quality Assurance
 
-Nestora includes comprehensive test suites across both student and warden workflows.
+Nestora includes **50 automated tests** covering unit tests, M1–M9 integration tests, **Hypothesis property-based invariants**, negative governance tests, PII/encryption isolation tests, and an end-to-end lifecycle test:
 
 ```bash
-# Run all tests across backend apps
-python3 manage.py test
+# Run full test suite (fast SQLite mode)
+DATABASE_URL= DB_ENGINE=sqlite POSTGRES_DB= DB_NAME= python3 manage.py test
 
-# Run tests reusing existing database (faster execution)
-python3 manage.py test --keepdb
+# Run Hypothesis property-based & governance suite
+DATABASE_URL= DB_ENGINE=sqlite POSTGRES_DB= DB_NAME= python3 manage.py test housing.tests_engine
 
-# Target specific modules
-python3 manage.py test student --keepdb
-python3 manage.py test admin --keepdb
+# Run the 8,000-bed x 8,000-applicant performance benchmark (verified at ~4.32s)
+python3 manage.py benchmark_allocation --beds 8000 --applicants 8000
 ```
 
 ---
@@ -230,63 +233,58 @@ python3 manage.py test admin --keepdb
 
 ```text
 Django_project/
-├── manage.py                          # Root Django CLI entrypoint
-├── requirements.txt                   # Production Python dependencies
-├── README.md                          # Comprehensive project documentation
-├── AGENTS.md                          # Agent instructions & workspace rules
+├── manage.py                              # Root Django CLI entrypoint (adds backend/ to sys.path)
+├── requirements.txt                       # Python dependencies (Django, Celery, Redis, WeasyPrint, Hypothesis, Cryptography)
+├── Dockerfile                             # Production container image (Python 3.12 + libpango/libcairo)
+├── docker-compose.yml                     # PostgreSQL 16 + Redis 7 + Gunicorn Web + Celery Worker
+├── README.md                              # Project documentation
+├── docs/
+│   ├── POLICY_TO_RULE_MAPPING.md          # Policy-to-rule & constraint traceability matrix
+│   └── PHASE_IMPLEMENTATION_SUMMARY.md    # Detailed Phase 1–8 code change summary
 │
-├── backend/                           # Django Backend Architecture
-│   ├── nestora/                       # Core Project Configuration
-│   │   ├── settings.py                # Global settings, paths & database config
-│   │   ├── urls.py                    # Root URL router
-│   │   ├── test_runner.py             # Custom backend/ test discoverer
-│   │   └── wsgi.py / asgi.py          # WSGI & ASGI production gateways
-│   │
-│   ├── student/                       # Student Portal App
-│   │   ├── views.py                   # Catalog, quiz, wizard, and status views
-│   │   ├── urls.py                    # Student routes
-│   │   └── tests.py                   # Student test suite
-│   │
-│   ├── admin/                         # Warden Admin Workspace App
-│   │   ├── apps.py                    # AdminPortalConfig (label='admin_portal')
-│   │   ├── views.py                   # Bedmap, draft review, runs, audit views
-│   │   ├── urls.py                    # Admin routes
-│   │   └── tests.py                   # Admin test suite
-│   │
-│   └── housing/                       # Shared Housing Domain
-│       ├── models.py                  # Hostel, Room, Bed, Student, Application, Audit models
-│       ├── admin.py                   # Django admin model registrations
-│       ├── decorators.py              # Role guards (@student_required, @admin_required)
-│       ├── auth_backend.py            # Optimized cached authentication backend
-│       ├── views.py                   # Login, signup, authentication controllers
-│       ├── management/commands/       # seed_data script
-│       └── templatetags/              # Custom SVG icon and logo tags
+├── backend/
+│   ├── nestora/                           # Project config (settings.py, urls.py, celery.py, wsgi.py, asgi.py)
+│   ├── student/                           # Student portal (views.py, urls.py, tests.py)
+│   ├── admin/                             # Warden & admin workspace (views.py, inventory_cycle_views.py, urls.py, tests.py)
+│   └── housing/                           # Core domain & services
+│       ├── models.py                      # Hostel, Block, Room, Bed, Application, AllocationRun, Override, AuditLog
+│       ├── fields.py                      # Fernet EncryptedTextField / EncryptedCharField
+│       ├── decorators.py                  # 6-role RBAC guards
+│       ├── api_urls.py / api_views.py     # P03 REST API v1 endpoints
+│       ├── tasks.py                       # Celery async allocation tasks
+│       ├── sockets.py                     # Socket.IO real-time broadcaster
+│       ├── services/
+│       │   ├── eligibility.py             # M3 rule-based eligibility evaluator
+│       │   ├── compatibility.py           # M5 pairwise compatibility scoring engine
+│       │   ├── allocation_engine.py       # M6 deterministic seeded allocation engine
+│       │   ├── waitlist.py                # M8 automatic waiting-list promotion
+│       │   └── notifications.py           # M9 multi-channel notification dispatcher
+│       ├── management/commands/
+│       │   ├── seed_data.py               # 6-role + campus inventory seeder
+│       │   └── benchmark_allocation.py    # 8,000-bed performance benchmark
+│       └── tests_*.py                     # M1–M9, Hypothesis property-based & governance test suites
 │
-└── frontend/                          # Presentation Layer
-    ├── templates/                     # HTML Templates (Django Template Language)
-    │   ├── base.html                  # Global shell, navigation, theme script & modal layer
-    │   ├── housing/                   # Login, signup, 403 access denied screens
-    │   ├── student/                   # Overview, hostels, roommate, application, status
-    │   └── admin_panel/               # Admin overview, bedmap, draft review, runs
-    └── static/                        # Static Assets
-        ├── css/style.css              # Unified design system & responsive stylesheets
-        ├── js/main.js                 # Theme engine, modals, drawer, and Socket.IO client
-        ├── js/socket.io.min.js        # Socket.IO client library
-        ├── favicon.svg                # Brand icon
-        └── logo.svg                   # Brand mark
+└── frontend/
+    ├── templates/
+    │   ├── base.html                      # Global shell, navigation & theme engine
+    │   ├── housing/                       # Split-screen login, signup, 403 access denied
+    │   ├── student/                       # hostels, roommate, application, status, allocation_letter, hostel_change, profile
+    │   └── admin_panel/                   # admin_overview, bedmap, inventory_manage, cycles, document_queue, draft_review, runs, reports, audit
+    └── static/
+        ├── css/style.css                  # Base layout & component styles
+        ├── css/design-system.css          # Unified typography, motion & Operate-mode craft layer
+        └── js/main.js                     # Theme engine, modals, drawers & Socket.IO client
 ```
 
 ---
 
-## Security & Governance
+## Governance & Documentation
 
-- **CSRF Protection:** All mutating endpoints require cryptographic CSRF verification (`{% csrf_token %}` and `X-CSRFToken` request headers).
-- **Session Isolation:** Student and administrator sessions are isolated; role escalation attempts are logged and rejected with HTTP 403.
-- **Prerequisite Locking:** Multi-tier verification ensures applications cannot be finalized without authenticated student verification and roommate profiling.
-- **Immutable Audit Trail:** Critical operations (room reassignments, quota modifications, publishing runs) are recorded to the database audit ledger with actor and timestamp.
+- **[Policy-to-Rule Mapping Specification](docs/POLICY_TO_RULE_MAPPING.md):** Traceability matrix linking institutional policies to `EligibilityRule` types, hard/soft constraints, governance guardrails, and automated tests.
+- **[Phase-by-Phase Implementation Summary](docs/PHASE_IMPLEMENTATION_SUMMARY.md):** Complete breakdown of Phases 1–8 across all 55 changed files.
 
 ---
 
 ## License
 
-This project is developed for university academic evaluation and hostel administration research. All rights reserved.
+Developed for university academic evaluation and hostel administration governance. All rights reserved.
