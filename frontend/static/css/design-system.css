@@ -1115,3 +1115,20 @@ code {
 .pagination {
   font-size: 13.5px !important;
 }
+
+/* Balanced Search Width & Dark-Mode Quota Bars */
+.mini-search {
+  min-width: 230px;
+}
+
+[data-theme="dark"] .quota-bar-track {
+  background: #1e352a !important;
+}
+
+[data-theme="dark"] .quota-bar-fill {
+  background: var(--lime) !important;
+}
+
+[data-theme="dark"] .quota-pct-val {
+  color: var(--lime) !important;
+}

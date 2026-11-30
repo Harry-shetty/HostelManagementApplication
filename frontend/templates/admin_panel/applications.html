@@ -61,17 +61,17 @@
             <span class="tag tag-success" style="font-size: 12.5px;">Quotas Balanced</span>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px;">
+        <div class="quota-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
             {% for q in quota_cards %}
-            <div style="padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fafbf9;">
+            <div class="quota-card-item" style="padding: 15px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); display: flex; flex-direction: column; justify-content: space-between;">
                 <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 8px;">
-                    <strong style="font-size: 14.5px; color: var(--ink);">{{ q.label }}</strong>
-                    <span style="font-size: 14px; font-weight: 700; color: var(--forest);">{{ q.pct }}%</span>
+                    <strong style="font-size: 13.5px; color: var(--charcoal); line-height: 1.3;">{{ q.label }}</strong>
+                    <span class="quota-pct-val" style="font-size: 13.5px; font-weight: 700; color: var(--forest); white-space: nowrap;">{{ q.pct }}%</span>
                 </div>
-                <div style="width: 100%; height: 8px; border-radius: 4px; background: #e0e5e2; overflow: hidden; margin-bottom: 8px;">
-                    <div style="width: {{ q.pct }}%; height: 100%; background: var(--forest); border-radius: 4px;"></div>
+                <div class="quota-bar-track" style="width: 100%; height: 7px; border-radius: 99px; background: var(--line); overflow: hidden; margin-bottom: 8px;">
+                    <div class="quota-bar-fill" style="width: {{ q.pct }}%; height: 100%; background: var(--forest); border-radius: 99px;"></div>
                 </div>
-                <small style="color: var(--muted); font-size: 13px;">{{ q.count }} application{{ q.count|pluralize }} in cohort</small>
+                <small style="color: var(--muted); font-size: 12.5px;">{{ q.count }} application{{ q.count|pluralize }}</small>
             </div>
             {% empty %}
             <p style="color: var(--muted); font-size: 14px; margin: 0;">No quota applications recorded yet.</p>
@@ -110,11 +110,9 @@
             <table>
                 <thead>
                     <tr>
-                        <th style="width: 40px;"><input type="checkbox" aria-label="Select all applications"></th>
-                        <th>APPLICATION ID</th>
+                        <th style="width: 36px;"><input type="checkbox" aria-label="Select all applications"></th>
                         <th>APPLICANT</th>
-                        <th>FIRST PREFERENCE</th>
-                        <th>SECOND PREFERENCE</th>
+                        <th>RESIDENCE PREFERENCES</th>
                         <th>COHORT / QUOTA</th>
                         <th>SUBMITTED</th>
                         <th>STATUS</th>
@@ -125,40 +123,36 @@
                     {% for app in applications_list %}
                     <tr>
                         <td><input type="checkbox" aria-label="Select application {{ app.id }}"></td>
-                        <td><code>{{ app.id }}</code></td>
                         <td>
                             <div class="student-cell">
-                                <span class="avatar avatar-{{ app.avatar_color|default:'green' }}">
+                                <span class="avatar {{ app.avatar_color|default:'green' }}">
                                     {{ app.avatar_initials }}
                                 </span>
                                 <div>
                                     <strong>{{ app.student_name }}</strong>
-                                    <small>{{ app.student_id }} · {{ app.programme }}</small>
+                                    <small><code>{{ app.id }}</code> &middot; {{ app.student_id }} &middot; {{ app.programme }}</small>
                                 </div>
                             </div>
                         </td>
                         <td>
-                            <strong>{{ app.first_preference }}</strong>
-                            <small>{{ app.room_type }}</small>
+                            <strong style="display: block;">{{ app.first_preference }}</strong>
+                            <small style="color: var(--muted);">{{ app.room_type }}{% if app.second_preference and app.second_preference != '—' %} &middot; 2nd: {{ app.second_preference }}{% endif %}</small>
                         </td>
-                        <td>
-                            <span>{{ app.second_preference }}</span>
-                        </td>
-                        <td>
+                        <td style="white-space: nowrap;">
                             <span class="tag {% if app.quota == 'Special Accommodations' %}tag-danger{% elif app.quota == 'First-Year Freshers' %}tag-info{% elif app.quota == 'International' %}tag-warning{% else %}tag-neutral{% endif %}">
                                 {{ app.quota }}
                             </span>
                         </td>
-                        <td>
+                        <td style="white-space: nowrap; color: var(--muted); font-size: 13px;">
                             <span>{{ app.submitted_at }}</span>
                         </td>
-                        <td>
+                        <td style="white-space: nowrap;">
                             <span class="tag {% if app.status == 'Verified' or app.status == 'Allocated' %}tag-success{% elif app.status == 'Under Review' %}tag-warning{% elif app.status == 'Waitlisted' %}tag-neutral{% else %}tag-danger{% endif %}">
                                 {{ app.status }}
                             </span>
                         </td>
-                        <td style="text-align: right;">
-                            <div style="display: inline-flex; gap: 6px;">
+                        <td style="text-align: right; white-space: nowrap;">
+                            <div style="display: inline-flex; gap: 6px; justify-content: flex-end;">
                                 <button type="button" class="btn btn-secondary btn-sm" onclick="viewApplicationModal('{{ app.id }}', '{{ app.student_name }}', '{{ app.programme }}', '{{ app.first_preference }}', '{{ app.status }}', '{{ app.notes }}')" style="padding: 6px 12px; font-size: 13px;">
                                     View
                                 </button>
@@ -172,7 +166,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9" style="text-align: center; color: var(--muted); padding: 32px; font-size: 14px;">
+                        <td colspan="7" style="text-align: center; color: var(--muted); padding: 32px; font-size: 14px;">
                             No applications match the search or filter query.
                         </td>
                     </tr>
