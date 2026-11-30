@@ -45,16 +45,41 @@ def sync_hostel_bed_metrics(hostel_id: int) -> None:
     )
 
 
+DATA_CACHE_KEYS = (
+    'admin_overview_live_snapshot',
+    'admin_reports_snapshot',
+    'all_hostels_list',
+    'cedar_house_full_inventory',
+    'admin_runs_list',
+    'draft_review_payload',
+    'global_vacant_beds',
+    'vacant_beds_Floor_1',
+    'vacant_beds_Floor_2',
+    'vacant_beds_Floor_3',
+    'recent_notifications',
+    'active_allocation_cycle',
+    'student_bedmap_hostels',
+)
+
+
+def clear_data_caches(hostel_id=None):
+    """Invalidate view/data caches without evicting cached_auth_user_* entries."""
+    cache.delete_many(DATA_CACHE_KEYS)
+    if hostel_id:
+        cache.delete(f"student_bedmap_rooms_{hostel_id}")
+
+
 @receiver(post_save, sender=Bed)
 @receiver(post_delete, sender=Bed)
 def on_bed_changed(sender, instance, **kwargs):
+    hostel_id = None
     try:
         hostel_id = instance.room.hostel_id if instance.room_id else None
         if hostel_id:
             sync_hostel_bed_metrics(hostel_id)
     except Exception:
         pass
-    cache.clear()
+    clear_data_caches(hostel_id=hostel_id)
 
 
 @receiver(post_save, sender=Room)
@@ -76,5 +101,6 @@ def on_bed_changed(sender, instance, **kwargs):
 @receiver(post_delete, sender=Notification)
 @receiver(post_save, sender=RoommateProfile)
 @receiver(post_delete, sender=RoommateProfile)
-def on_housing_entity_changed(sender, **kwargs):
-    cache.clear()
+def on_housing_entity_changed(sender, instance=None, **kwargs):
+    hostel_id = getattr(instance, 'hostel_id', None) or (instance.pk if sender is Hostel else None)
+    clear_data_caches(hostel_id=hostel_id)

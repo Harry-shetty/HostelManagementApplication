@@ -45,13 +45,23 @@ def hostels_view(request):
     else:
         hostels_qs = all_hostels
 
-    app = Application.objects.filter(student=student).first() if student else None
-    preferences = list(app.preferences.all().select_related('hostel').order_by('rank')) if app else []
+    app = (
+        Application.objects.filter(student=student)
+        .prefetch_related('preferences__hostel')
+        .first()
+        if student else None
+    )
+    preferences = sorted(app.preferences.all(), key=lambda p: p.rank) if app else []
     top_pref = preferences[0].hostel.name if preferences else 'None selected'
     top_pref_room = app.room_type_preference if app else 'Not selected'
     is_submitted = bool(app and app.status in ('submitted', 'under_review', 'allocated'))
 
-    cycle = AllocationCycle.objects.filter(is_active=True).first()
+    cycle = cache.get('active_allocation_cycle')
+    if cycle is None:
+        cycle = AllocationCycle.objects.filter(is_active=True).first()
+        cache.set('active_allocation_cycle', cycle or False, 120)
+    elif cycle is False:
+        cycle = None
     academic_year = cycle.academic_year if cycle else '2025/26'
     cycle_status_text = f"{academic_year} applications open"
 
@@ -810,7 +820,10 @@ def profile_view(request):
         .first()
         if student else None
     )
-    bedmap_hostels = list(Hostel.objects.filter(rooms__isnull=False).distinct().order_by('name'))
+    bedmap_hostels = cache.get('student_bedmap_hostels')
+    if bedmap_hostels is None:
+        bedmap_hostels = list(Hostel.objects.filter(rooms__isnull=False).distinct().order_by('name'))
+        cache.set('student_bedmap_hostels', bedmap_hostels, 120)
     requested_hostel_slug = request.GET.get('hostel', '').strip()
     selected_hostel = None
     if requested_hostel_slug:
@@ -828,11 +841,15 @@ def profile_view(request):
     bed_counts = {'available': 0, 'occupied': 0, 'reserved': 0, 'accessible': 0, 'total': 0}
 
     if selected_hostel:
-        bedmap_rooms = list(
-            Room.objects.filter(hostel=selected_hostel)
-            .prefetch_related('beds')
-            .order_by('floor_number', 'room_number')
-        )
+        rooms_cache_key = f"student_bedmap_rooms_{selected_hostel.id}"
+        bedmap_rooms = cache.get(rooms_cache_key)
+        if bedmap_rooms is None:
+            bedmap_rooms = list(
+                Room.objects.filter(hostel=selected_hostel)
+                .prefetch_related('beds')
+                .order_by('floor_number', 'room_number')
+            )
+            cache.set(rooms_cache_key, bedmap_rooms, 120)
         seen_floors = set()
         for r in bedmap_rooms:
             if r.floor not in seen_floors:
@@ -846,7 +863,8 @@ def profile_view(request):
 
         for r in bedmap_rooms:
             beds_payload = []
-            for b in r.beds.all().order_by('bed_letter'):
+            # Sort prefetched beds in Python (never .order_by() which triggers N+1 SQL queries!)
+            for b in sorted(r.beds.all(), key=lambda x: x.bed_letter):
                 is_mine = bool(student and b.assigned_student_id == student.id)
                 bed_counts['total'] += 1
                 if b.status == 'available':

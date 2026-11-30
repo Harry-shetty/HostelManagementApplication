@@ -263,7 +263,7 @@ def get_applications_list(filter_val=None, search_query=None):
     )
     for app in apps:
         s = app.student
-        prefs = list(app.preferences.all().order_by('rank'))
+        prefs = sorted(app.preferences.all(), key=lambda p: p.rank)
         first_pref = prefs[0].hostel.name if len(prefs) > 0 else '—'
         second_pref = prefs[1].hostel.name if len(prefs) > 1 else '—'
         status_display_map = {
