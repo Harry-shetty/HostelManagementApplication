@@ -45,36 +45,36 @@
             <span>Medical &amp; accessibility</span>
         </div>
         <div>
-            <small>OVERALL QUOTA FILLED</small>
-            <strong>{% if total_applications %}{% widthratio total_applications 100 1 %}%{% else %}0%{% endif %}</strong>
-            <span>Campus capacity</span>
+            <small>VERIFICATION RATE</small>
+            <strong>{% if total_applications %}{% widthratio verified_count total_applications 100 %}%{% else %}0%{% endif %}</strong>
+            <span>Verified of submitted</span>
         </div>
     </div>
 
     <!-- Cohort Quotas Distribution Card -->
-    <section class="panel" style="margin-bottom: 24px; padding: 22px 24px;">
+    <section class="panel" style="margin-bottom: 24px; padding: 24px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px;">
             <div>
-                <h3 style="margin: 0 0 4px 0; font-size: 16px; font-weight: 700; color: var(--forest);">Demographic Quotas &amp; Cohort Capacity</h3>
-                <p style="margin: 0; color: var(--muted); font-size: 13px;">Statutory distribution caps enforced during algorithmic allocation cycles.</p>
+                <h3 style="margin: 0 0 4px 0; font-size: 18px; font-weight: 700; color: var(--forest);">Demographic Quotas &amp; Cohort Capacity</h3>
+                <p style="margin: 0; color: var(--muted); font-size: 14px;">Statutory distribution caps enforced during algorithmic allocation cycles.</p>
             </div>
-            <span class="tag tag-success" style="font-size: 11px;">Quotas Balanced</span>
+            <span class="tag tag-success" style="font-size: 12.5px;">Quotas Balanced</span>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px;">
             {% for q in quota_cards %}
-            <div style="padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbf9;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <strong style="font-size: 13px; color: var(--ink);">{{ q.label }}</strong>
-                    <span style="font-size: 12px; font-weight: 700; color: var(--forest);">{{ q.pct }}%</span>
+            <div style="padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fafbf9;">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 8px;">
+                    <strong style="font-size: 14.5px; color: var(--ink);">{{ q.label }}</strong>
+                    <span style="font-size: 14px; font-weight: 700; color: var(--forest);">{{ q.pct }}%</span>
                 </div>
-                <div style="width: 100%; height: 8px; border-radius: 4px; background: #e0e5e2; overflow: hidden; margin-bottom: 6px;">
+                <div style="width: 100%; height: 8px; border-radius: 4px; background: #e0e5e2; overflow: hidden; margin-bottom: 8px;">
                     <div style="width: {{ q.pct }}%; height: 100%; background: var(--forest); border-radius: 4px;"></div>
                 </div>
-                <small style="color: var(--muted); font-size: 11px;">{{ q.count }} applications in cohort</small>
+                <small style="color: var(--muted); font-size: 13px;">{{ q.count }} application{{ q.count|pluralize }} in cohort</small>
             </div>
             {% empty %}
-            <p style="color: var(--muted); font-size: 13px; margin: 0;">No quota applications recorded yet.</p>
+            <p style="color: var(--muted); font-size: 14px; margin: 0;">No quota applications recorded yet.</p>
             {% endfor %}
         </div>
     </section>
@@ -159,11 +159,11 @@
                         </td>
                         <td style="text-align: right;">
                             <div style="display: inline-flex; gap: 6px;">
-                                <button type="button" class="btn btn-secondary btn-sm" onclick="viewApplicationModal('{{ app.id }}', '{{ app.student_name }}', '{{ app.programme }}', '{{ app.first_preference }}', '{{ app.status }}', '{{ app.notes }}')" style="padding: 4px 10px; font-size: 11px;">
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="viewApplicationModal('{{ app.id }}', '{{ app.student_name }}', '{{ app.programme }}', '{{ app.first_preference }}', '{{ app.status }}', '{{ app.notes }}')" style="padding: 6px 12px; font-size: 13px;">
                                     View
                                 </button>
                                 {% if app.status == 'Under Review' %}
-                                <button type="button" class="btn btn-primary btn-sm" onclick="approveApplication('{{ app.id }}', '{{ app.student_name }}')" style="padding: 4px 10px; font-size: 11px;">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="approveApplication('{{ app.id }}', '{{ app.student_name }}')" style="padding: 6px 12px; font-size: 13px;">
                                     Verify
                                 </button>
                                 {% endif %}
@@ -172,7 +172,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9" style="text-align: center; color: var(--muted); padding: 32px;">
+                        <td colspan="9" style="text-align: center; color: var(--muted); padding: 32px; font-size: 14px;">
                             No applications match the search or filter query.
                         </td>
                     </tr>
@@ -181,8 +181,8 @@
             </table>
         </div>
 
-        <div class="pagination" style="padding: 14px 20px;">
-            <span>Showing {{ applications_list|length }} of {{ total_applications|default:applications_list|length }} student submissions</span>
+        <div class="pagination" style="padding: 16px 20px; font-size: 13.5px;">
+            <span>Showing {{ applications_list|length }} of {% if total_applications %}{{ total_applications }}{% else %}{{ applications_list|length }}{% endif %} student submissions</span>
             {% if applications_list|length > 0 %}
             <div style="display: flex; gap: 4px;">
                 <button type="button" class="current">1</button>

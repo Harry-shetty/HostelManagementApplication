@@ -1025,3 +1025,93 @@ img, svg, canvas, video {
 .floor-map-canvas .map-utilities {
   flex-wrap: nowrap !important;
 }
+
+/* ----------------------------------------------------------------------------
+   11. Crisp Legible Typography Scale (Tables, KPIs, Tabs, Badges & Subtext)
+   ---------------------------------------------------------------------------- */
+.eyebrow {
+  font-size: 12px !important;
+  letter-spacing: 0.07em !important;
+}
+
+.page-heading p {
+  font-size: 14.5px !important;
+  line-height: 1.5 !important;
+}
+
+/* KPI Strips (.run-metrics & .stat-card) */
+.run-metrics > div {
+  padding: 18px 20px !important;
+}
+
+.run-metrics small,
+.stat-card span {
+  font-size: 11.5px !important;
+  letter-spacing: 0.06em !important;
+}
+
+.run-metrics strong,
+.stat-card strong {
+  font-size: 26px !important;
+  line-height: 1.2 !important;
+}
+
+.run-metrics span,
+.stat-card small {
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+
+/* Data Tables (.table-wrap & .op-table-wrap) */
+.table-wrap table,
+.op-table-wrap table {
+  font-size: 14px !important;
+}
+
+.table-wrap th,
+.op-table-wrap th {
+  font-size: 11.5px !important;
+  padding: 13px 16px !important;
+  letter-spacing: 0.055em !important;
+}
+
+.table-wrap td,
+.op-table-wrap td {
+  font-size: 14px !important;
+  padding: 14px 16px !important;
+  line-height: 1.45 !important;
+}
+
+.table-wrap td strong,
+.student-cell strong {
+  font-size: 14.5px !important;
+  font-weight: 650 !important;
+}
+
+.table-wrap td small,
+.student-cell small {
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+}
+
+/* Tabs, Tags & Code Badges */
+.tabs a,
+.tabs button {
+  font-size: 13.5px !important;
+  padding: 8px 14px !important;
+}
+
+.tag {
+  font-size: 12.5px !important;
+  padding: 4px 10px !important;
+}
+
+code {
+  font-size: 13px !important;
+  padding: 2px 7px !important;
+  border-radius: 6px !important;
+}
+
+.pagination {
+  font-size: 13.5px !important;
+}
