@@ -1,0 +1,80 @@
+"""
+Real-time cross-module synchronization signals for Nestora.
+Keeps denormalized Hostel bed/occupancy counters and view caches
+automatically synced across Student Portal, Admin Workspace, and REST APIs.
+"""
+from django.core.cache import cache
+from django.db.models import Count, Q
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
+
+from .models import (
+    AllocationRecord,
+    AllocationRun,
+    Application,
+    Bed,
+    Block,
+    Hostel,
+    Notification,
+    Override,
+    Room,
+    RoommateProfile,
+    WaitlistEntry,
+)
+
+
+def sync_hostel_bed_metrics(hostel_id: int) -> None:
+    """Recompute a Hostel's live total_beds, beds_available, and occupancy_percent from Bed rows."""
+    if not hostel_id:
+        return
+    agg = Bed.objects.filter(room__hostel_id=hostel_id).aggregate(
+        total=Count('id'),
+        available=Count('id', filter=Q(status='available')),
+        occupied=Count('id', filter=Q(status='occupied')),
+    )
+    total = agg['total'] or 0
+    if total == 0:
+        return
+    available = agg['available'] or 0
+    occupied = agg['occupied'] or 0
+    occupancy_pct = round((occupied / total) * 100)
+    Hostel.objects.filter(pk=hostel_id).update(
+        total_beds=total,
+        beds_available=available,
+        occupancy_percent=occupancy_pct,
+    )
+
+
+@receiver(post_save, sender=Bed)
+@receiver(post_delete, sender=Bed)
+def on_bed_changed(sender, instance, **kwargs):
+    try:
+        hostel_id = instance.room.hostel_id if instance.room_id else None
+        if hostel_id:
+            sync_hostel_bed_metrics(hostel_id)
+    except Exception:
+        pass
+    cache.clear()
+
+
+@receiver(post_save, sender=Room)
+@receiver(post_delete, sender=Room)
+@receiver(post_save, sender=Block)
+@receiver(post_delete, sender=Block)
+@receiver(post_save, sender=Hostel)
+@receiver(post_delete, sender=Hostel)
+@receiver(post_save, sender=Application)
+@receiver(post_delete, sender=Application)
+@receiver(post_save, sender=AllocationRun)
+@receiver(post_delete, sender=AllocationRun)
+@receiver(post_save, sender=AllocationRecord)
+@receiver(post_delete, sender=AllocationRecord)
+@receiver(post_save, sender=Override)
+@receiver(post_save, sender=WaitlistEntry)
+@receiver(post_delete, sender=WaitlistEntry)
+@receiver(post_save, sender=Notification)
+@receiver(post_delete, sender=Notification)
+@receiver(post_save, sender=RoommateProfile)
+@receiver(post_delete, sender=RoommateProfile)
+def on_housing_entity_changed(sender, **kwargs):
+    cache.clear()

@@ -565,7 +565,7 @@ def student_letter_view(request):
             letter_id=f"LET-2025-{student.student_id.split('-')[-1]}",
             student=student,
             run=run,
-            hostel_name="Cedar House",
+            hostel_name="Boys Hostel 1",
             room_number="C-214",
             bed_letter="A",
             room_type="Single Ensuite",
@@ -631,13 +631,13 @@ def submit_room_change_view(request):
     profile = getattr(request.user, 'profile', None)
     student = profile.student_profile if (profile and profile.student_profile) else Student.objects.filter(student_id='STU-204810').first()
     reason_cat = request.POST.get('reason_category', 'other')
-    preferred_hostel = request.POST.get('preferred_hostel', 'Maple Court')
+    preferred_hostel = request.POST.get('preferred_hostel', 'Boys Hostel 2')
     details = request.POST.get('details', '').strip()
 
     if student:
         RoomChangeRequest.objects.create(
             student=student,
-            current_bed_label="Cedar House · Room C-214A",
+            current_bed_label="Boys Hostel 1 · Room C-214A",
             preferred_hostel=preferred_hostel,
             reason_category=reason_cat,
             details=details,
@@ -654,10 +654,27 @@ def submit_room_change_view(request):
 
 @student_required
 def applications_view(request):
+    from django.db.models import Count
     current_filter = request.GET.get('filter', 'all')
     search_query = request.GET.get('q', '').strip()
-    from housing.views import get_mock_applications
-    apps_list = get_mock_applications(filter_val=current_filter, search_query=search_query)
+    from housing.views import get_applications_list
+    apps_list = get_applications_list(filter_val=current_filter, search_query=search_query)
+
+    total_apps = Application.objects.count()
+    verified_count = Application.objects.filter(
+        status__in=['allocated', 'submitted'],
+        student__eligibility_status='Verified'
+    ).count()
+    under_review_count = Application.objects.filter(status__in=['submitted', 'under_review']).count()
+    special_count = Application.objects.filter(quota='Special Accommodations').count()
+    quota_cards = [
+        {
+            'label': row['quota'] or 'General Merit',
+            'count': row['count'],
+            'pct': round((row['count'] / total_apps) * 100, 1) if total_apps else 0.0,
+        }
+        for row in Application.objects.values('quota').annotate(count=Count('id')).order_by('-count')
+    ]
 
     profile = getattr(request.user, 'profile', None)
     is_admin = request.user.is_staff or (profile and profile.is_admin())
@@ -666,15 +683,26 @@ def applications_view(request):
         'applications_list': apps_list,
         'current_filter': current_filter,
         'search_query': search_query,
+        'total_applications': total_apps,
+        'verified_count': verified_count,
+        'under_review_count': under_review_count,
+        'special_count': special_count,
+        'quota_cards': quota_cards,
     })
     return render(request, 'admin_panel/applications.html', ctx)
 
 @student_required
 def waiting_list_view(request):
+    from housing.models import WaitlistEntry
     current_filter = request.GET.get('filter', 'all')
     search_query = request.GET.get('q', '').strip()
-    from housing.views import get_mock_waitlist
-    waitlist_items = get_mock_waitlist(filter_val=current_filter, search_query=search_query)
+    from housing.views import get_waitlist_items
+    waitlist_items = get_waitlist_items(filter_val=current_filter, search_query=search_query)
+
+    all_entries = WaitlistEntry.objects.all()
+    total_waitlisted = all_entries.count()
+    total_apps = Application.objects.count()
+    latest_run = AllocationRun.objects.order_by('-created_at').first()
 
     profile = getattr(request.user, 'profile', None)
     is_admin = request.user.is_staff or (profile and profile.is_admin())
@@ -683,6 +711,14 @@ def waiting_list_view(request):
         'waitlist_items': waitlist_items,
         'current_filter': current_filter,
         'search_query': search_query,
+        'total_waitlisted': total_waitlisted,
+        'tier1_count': all_entries.filter(tier=1).count(),
+        'tier2_count': all_entries.filter(tier=2).count(),
+        'tier3_count': all_entries.filter(tier=3).count(),
+        'pending_offers_count': all_entries.filter(status='offered').count(),
+        'placed_count': all_entries.filter(status='placed').count(),
+        'waitlist_pct': round((total_waitlisted / total_apps) * 100, 1) if total_apps else 0.0,
+        'active_run_id': latest_run.run_id if latest_run else 'No active run',
     })
     return render(request, 'admin_panel/waiting_list.html', ctx)
 
@@ -876,12 +912,29 @@ def hostel_change_view(request):
         student = Student.objects.filter(student_id='STU-204810').first()
 
     letter = AllocationLetter.objects.filter(student=student).order_by('-generated_at').first() if student else None
+    assigned_bed = Bed.objects.select_related('room__hostel').filter(assigned_student=student).first() if student else None
+
+    if assigned_bed and assigned_bed.room:
+        current_hostel_name = assigned_bed.room.hostel.name
+        current_seater = assigned_bed.room.room_type
+        current_room_no = f"{assigned_bed.room.room_number}-Bed {assigned_bed.bed_letter}"
+        current_credit = assigned_bed.room.hostel.price_per_semester or 0
+    elif letter:
+        current_hostel_name = letter.hostel_name
+        current_seater = letter.room_type
+        current_room_no = f"{letter.room_number}-Bed {letter.bed_letter}"
+        current_credit = 0
+    else:
+        current_hostel_name = 'Unallocated'
+        current_seater = 'Not assigned'
+        current_room_no = '—'
+        current_credit = 0
 
     current_allocation = {
-        'hostel': 'Boys Hostel-01',
-        'seater': 'Standard Air Conditioned 4 Seater',
-        'room_no': f"{letter.room_number if letter else 'A914'}-Bed {letter.bed_letter if letter else 'D'}",
-        'current_credit': 119450,  # Fee baseline for difference calculation
+        'hostel': current_hostel_name,
+        'seater': current_seater,
+        'room_no': current_room_no,
+        'current_credit': current_credit,
     }
 
     room_types = [
@@ -1002,17 +1055,20 @@ def hostel_change_view(request):
         ]
     }
 
+    db_hostels = list(Hostel.objects.filter(is_active=True).order_by('name'))
     hostel_options = [
-        {'id': 'bs11', 'name': 'Boys Studios 11', 'is_default': True, 'type': 'Studio Apartment'},
-        {'id': 'bh1', 'name': 'Boys Hostel 1 - Wing B', 'is_default': False, 'type': 'Standard AC'},
-        {'id': 'bh2', 'name': 'Boys Hostel 2 (BH-02)', 'is_default': False, 'type': 'Studio Apartment'},
-        {'id': 'bh3', 'name': 'Boys Hostel 3 (BH-03)', 'is_default': False, 'type': 'Ensuite AC'},
-        {'id': 'bh4', 'name': 'Boys Hostel 4 (BH-04)', 'is_default': False, 'type': 'Standard Air Cooled'},
+        {
+            'id': h.slug,
+            'name': h.name,
+            'is_default': idx == 0,
+            'type': h.room_summary or 'Campus Residence',
+        }
+        for idx, h in enumerate(db_hostels)
     ]
 
-    # Pre-filled contact info
-    student_phone = student.phone if (student and student.phone) else '9141773450'
-    student_email = student.email if (student and student.email) else (request.user.email or 'harsha.bk23@lpu.in')
+    # Pre-filled contact info from actual student record
+    student_phone = student.phone if (student and student.phone) else ''
+    student_email = student.email if (student and student.email) else (request.user.email or '')
 
     ctx = get_base_context(request, 'hostel-change', is_admin=False)
     ctx.update({

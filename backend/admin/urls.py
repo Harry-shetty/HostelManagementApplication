@@ -25,6 +25,7 @@ urlpatterns = [
     path('section/<str:section>/', views.placeholder_view, name='admin-placeholder'),
 
     # Admin APIs
+    path('api/overview/live/', views.api_admin_overview_live, name='api-admin-overview-live'),
     path('api/runs/<str:run_id>/progress/', views.api_run_progress, name='api-run-progress'),
     path('api/draft/override/', views.api_draft_override, name='api-draft-override'),
     path('api/bedmap/reassign/', views.api_reassign_bed, name='api-bedmap-reassign'),

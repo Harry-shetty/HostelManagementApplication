@@ -11,32 +11,9 @@ from .models import (
 )
 
 def invalidate_allocation_caches():
-    keys_to_clear = [
-        'cedar_house_full_inventory',
-        'admin_overview_metrics',
-        'admin_runs_list',
-        'global_vacant_beds',
-        'draft_review_payload',
-        'vacant_beds_Floor_1',
-        'vacant_beds_Floor_2',
-        'vacant_beds_Floor_3',
-        'student_overview_data',
-        'student_status_data',
-        'all_hostels_list',
-    ]
-    for k in keys_to_clear:
-        cache.delete(k)
+    cache.clear()
 
 def invalidate_student_caches():
-    keys_to_clear = [
-        'student_overview_data',
-        'student_status_data',
-        'student_roommate_data',
-        'student_application_data',
-        'all_hostels_list',
-    ]
-    for k in keys_to_clear:
-        cache.delete(k)
     cache.clear()
 
 def get_base_context(request, active_view='overview', is_admin=False):
@@ -228,7 +205,7 @@ def signup_view(request):
                         programme=programme,
                         year=year,
                         avatar_color=chosen_color,
-                        phone=phone or '+44 7700 900142',
+                        phone=phone or '+91 98765 43210',
                         eligibility_status='Verified'
                     )
 
@@ -275,78 +252,46 @@ def signup_view(request):
     })
 
 
-def get_mock_applications(filter_val=None, search_query=None):
+def get_applications_list(filter_val=None, search_query=None):
     from housing.models import Application
     items = []
-    try:
-        apps = Application.objects.select_related('student', 'cycle').prefetch_related('preferences__hostel').all().order_by('-submitted_at')
-        for app in apps:
-            s = app.student
-            prefs = list(app.preferences.all().order_by('rank'))
-            first_pref = prefs[0].hostel.name if len(prefs) > 0 else 'Boys Hostel 1'
-            second_pref = prefs[1].hostel.name if len(prefs) > 1 else 'Boys Hostel 2'
-            status_display_map = {
-                'under_review': 'Under Review',
-                'submitted': 'Under Review' if s.eligibility_status != 'Verified' else 'Verified',
-                'allocated': 'Allocated',
-                'waitlisted': 'Waitlisted',
-                'in_progress': 'In Progress'
-            }
-            status_str = status_display_map.get(app.status, 'Verified')
-            if s.eligibility_status == 'Review':
-                status_str = 'Under Review'
+    apps = (
+        Application.objects.select_related('student', 'cycle')
+        .prefetch_related('preferences__hostel')
+        .all()
+        .order_by('-submitted_at')
+    )
+    for app in apps:
+        s = app.student
+        prefs = list(app.preferences.all().order_by('rank'))
+        first_pref = prefs[0].hostel.name if len(prefs) > 0 else '—'
+        second_pref = prefs[1].hostel.name if len(prefs) > 1 else '—'
+        status_display_map = {
+            'under_review': 'Under Review',
+            'submitted': 'Under Review' if s.eligibility_status != 'Verified' else 'Verified',
+            'allocated': 'Allocated',
+            'waitlisted': 'Waitlisted',
+            'in_progress': 'In Progress'
+        }
+        status_str = status_display_map.get(app.status, 'Verified')
+        if s.eligibility_status == 'Review':
+            status_str = 'Under Review'
 
-            items.append({
-                'id': app.application_id,
-                'student_name': s.name,
-                'student_id': s.student_id,
-                'programme': f"{s.programme} · {s.year}",
-                'first_preference': first_pref,
-                'second_preference': second_pref,
-                'room_type': app.room_type_preference,
-                'quota': app.quota,
-                'status': status_str,
-                'submitted_at': app.submitted_at.strftime('%d %b %Y, %H:%M') if app.submitted_at else 'Recently',
-                'avatar_initials': s.avatar_initials,
-                'avatar_color': s.avatar_color,
-                'notes': app.additional_notes
-            })
-    except Exception:
-        pass
-
-    if not items:
-        items = [
-            {
-                'id': 'NST-25-10482',
-                'student_name': 'Amara Mensah',
-                'student_id': 'STU-204810',
-                'programme': 'Computer Science · Year 2',
-                'first_preference': 'Cedar House',
-                'second_preference': 'Willow Hall',
-                'room_type': 'Ensuite Single',
-                'quota': 'General Merit',
-                'status': 'Verified',
-                'submitted_at': '04 Oct 2025, 14:22',
-                'avatar_initials': 'AM',
-                'avatar_color': 'green',
-                'notes': 'Quiet floor requested'
-            },
-            {
-                'id': 'NST-25-10483',
-                'student_name': 'Marcus Vance',
-                'student_id': 'STU-204811',
-                'programme': 'Mechanical Engineering · Year 1',
-                'first_preference': 'Pine Court',
-                'second_preference': 'Cedar House',
-                'room_type': 'Standard Single',
-                'quota': 'Special Accommodations',
-                'status': 'Under Review',
-                'submitted_at': '04 Oct 2025, 15:40',
-                'avatar_initials': 'MV',
-                'avatar_color': 'gold',
-                'notes': 'Wheelchair accessible ground floor required'
-            }
-        ]
+        items.append({
+            'id': app.application_id,
+            'student_name': s.name,
+            'student_id': s.student_id,
+            'programme': f"{s.programme} · {s.year}",
+            'first_preference': first_pref,
+            'second_preference': second_pref,
+            'room_type': app.room_type_preference,
+            'quota': app.quota,
+            'status': status_str,
+            'submitted_at': app.submitted_at.strftime('%d %b %Y, %H:%M') if app.submitted_at else 'Recently',
+            'avatar_initials': s.avatar_initials,
+            'avatar_color': s.avatar_color,
+            'notes': app.additional_notes
+        })
 
     if filter_val == 'under_review':
         items = [i for i in items if i['status'] in ('Under Review', 'Action Required')]
@@ -368,158 +313,38 @@ def get_mock_applications(filter_val=None, search_query=None):
     return items
 
 
-def get_mock_waitlist(filter_val=None, search_query=None):
+def get_waitlist_items(filter_val=None, search_query=None):
     from housing.models import WaitlistEntry
     from django.utils import timezone
     items = []
-    try:
-        entries = WaitlistEntry.objects.select_related('student', 'cycle').all().order_by('position')
-        if entries.exists():
-            now = timezone.now()
-            for entry in entries:
-                s = entry.student
-                exp_str = None
-                if entry.status == 'offered' and entry.offer_expires_at:
-                    hrs = int((entry.offer_expires_at - now).total_seconds() // 3600)
-                    bed = f" ({entry.offer_bed_label})" if entry.offer_bed_label else ""
-                    exp_str = f"Expires in {hrs}h{bed}" if hrs > 0 else "Offer Expired"
+    entries = WaitlistEntry.objects.select_related('student', 'cycle').all().order_by('position')
+    now = timezone.now()
+    for entry in entries:
+        s = entry.student
+        exp_str = None
+        if entry.status == 'offered' and entry.offer_expires_at:
+            hrs = int((entry.offer_expires_at - now).total_seconds() // 3600)
+            bed = f" ({entry.offer_bed_label})" if entry.offer_bed_label else ""
+            exp_str = f"Expires in {hrs}h{bed}" if hrs > 0 else "Offer Expired"
 
-                status_label = entry.get_status_display()
-                if entry.status == 'active':
-                    status_label = f"Queued (#{entry.position})" if entry.position > 3 else "Next in Line"
+        status_label = entry.get_status_display()
+        if entry.status == 'active':
+            status_label = f"Queued (#{entry.position})" if entry.position > 3 else "Next in Line"
 
-                items.append({
-                    'position': entry.position,
-                    'student_name': s.name,
-                    'student_id': s.student_id,
-                    'programme': f"{s.programme} · {s.year}",
-                    'tier': entry.tier_label,
-                    'preferred_hostel': entry.preferred_hostels,
-                    'room_type': entry.room_type_preference,
-                    'date_queued': entry.queued_at.strftime('%d %b %Y'),
-                    'status': status_label,
-                    'expiration': exp_str,
-                    'avatar_initials': s.avatar_initials,
-                    'avatar_color': s.avatar_color
-                })
-    except Exception:
-        pass
-
-    if not items:
-        items = [
-            {
-                'position': 1,
-                'student_name': 'Daniel Kim',
-                'student_id': 'STU-204612',
-                'programme': 'Mechanical Engineering · Year 1',
-                'tier': 'Tier 1 · Medical / Hardship',
-                'preferred_hostel': 'Willow Hall or Cedar House (Accessible)',
-                'room_type': 'Ground Floor Single',
-                'date_queued': '6 Oct 2025',
-                'status': 'Offer Pending',
-                'expiration': 'Expires in 14h (Willow W-102A)',
-                'avatar_initials': 'DK',
-                'avatar_color': 'green'
-            },
-            {
-                'position': 2,
-                'student_name': 'Fatima Al-Hassan',
-                'student_id': 'STU-204988',
-                'programme': 'Biomedical Science · Year 1',
-                'tier': 'Tier 1 · Medical / Hardship',
-                'preferred_hostel': 'Cedar House · Any Single',
-                'room_type': 'Single room',
-                'date_queued': '6 Oct 2025',
-                'status': 'Offer Pending',
-                'expiration': 'Expires in 26h (Cedar C-114A)',
-                'avatar_initials': 'FA',
-                'avatar_color': 'peach'
-            },
-            {
-                'position': 3,
-                'student_name': 'Jon Bell',
-                'student_id': 'STU-204490',
-                'programme': 'Business Analytics · Year 2',
-                'tier': 'Tier 2 · Distance Priority',
-                'preferred_hostel': 'Pine Lodge or Willow Hall',
-                'room_type': 'Twin room',
-                'date_queued': '7 Oct 2025',
-                'status': 'Next in Line',
-                'expiration': None,
-                'avatar_initials': 'JB',
-                'avatar_color': 'gray'
-            },
-            {
-                'position': 4,
-                'student_name': 'Tariq Mansoor',
-                'student_id': 'STU-204991',
-                'programme': 'Computer Science · Year 1',
-                'tier': 'Tier 2 · Distance Priority',
-                'preferred_hostel': 'Maple Court · Ensuite',
-                'room_type': 'Ensuite room',
-                'date_queued': '7 Oct 2025',
-                'status': 'Queued (#4)',
-                'expiration': None,
-                'avatar_initials': 'TM',
-                'avatar_color': 'blue'
-            },
-            {
-                'position': 5,
-                'student_name': 'Chun-Kit Wong',
-                'student_id': 'STU-204994',
-                'programme': 'Electrical Engineering · Year 1',
-                'tier': 'Tier 2 · Distance Priority',
-                'preferred_hostel': 'Cedar House · Single',
-                'room_type': 'Single room',
-                'date_queued': '8 Oct 2025',
-                'status': 'Queued (#5)',
-                'expiration': None,
-                'avatar_initials': 'CW',
-                'avatar_color': 'purple'
-            },
-            {
-                'position': 6,
-                'student_name': 'Amina Yusuf',
-                'student_id': 'STU-204997',
-                'programme': 'Law (LLB) · Year 1',
-                'tier': 'Tier 3 · General Ballot',
-                'preferred_hostel': 'Any Available Twin Room',
-                'room_type': 'Twin room',
-                'date_queued': '8 Oct 2025',
-                'status': 'Queued (#6)',
-                'expiration': None,
-                'avatar_initials': 'AY',
-                'avatar_color': 'green'
-            },
-            {
-                'position': 7,
-                'student_name': 'Lucas Morales',
-                'student_id': 'STU-205001',
-                'programme': 'Physics · Year 2',
-                'tier': 'Tier 3 · General Ballot',
-                'preferred_hostel': 'Oak Residence · Studio',
-                'room_type': 'Studio room',
-                'date_queued': '8 Oct 2025',
-                'status': 'Queued (#7)',
-                'expiration': None,
-                'avatar_initials': 'LM',
-                'avatar_color': 'peach'
-            },
-            {
-                'position': 8,
-                'student_name': 'Grace O\'Connor',
-                'student_id': 'STU-205005',
-                'programme': 'English Literature · Year 1',
-                'tier': 'Tier 3 · General Ballot',
-                'preferred_hostel': 'Cedar House · Twin',
-                'room_type': 'Twin room',
-                'date_queued': '9 Oct 2025',
-                'status': 'Queued (#8)',
-                'expiration': None,
-                'avatar_initials': 'GO',
-                'avatar_color': 'blue'
-            }
-        ]
+        items.append({
+            'position': entry.position,
+            'student_name': s.name,
+            'student_id': s.student_id,
+            'programme': f"{s.programme} · {s.year}",
+            'tier': entry.tier_label,
+            'preferred_hostel': entry.preferred_hostels,
+            'room_type': entry.room_type_preference,
+            'date_queued': entry.queued_at.strftime('%d %b %Y'),
+            'status': status_label,
+            'expiration': exp_str,
+            'avatar_initials': s.avatar_initials,
+            'avatar_color': s.avatar_color
+        })
 
     if filter_val == 'tier1':
         items = [i for i in items if 'Tier 1' in i['tier']]

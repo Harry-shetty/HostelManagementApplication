@@ -172,14 +172,14 @@
             <div class="move-visual" style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 14px; background: #f4faf6; border: 1px solid #d8ede0; margin: 0;">
                 <div>
                     <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase;">FROM</small>
-                    <strong id="modal-from-bed" style="display: block; margin-top: 5px; font-size: 14px; font-weight: 700; color: var(--forest);">Cedar · C-112A</strong>
+                    <strong id="modal-from-bed" style="display: block; margin-top: 5px; font-size: 14px; font-weight: 700; color: var(--forest);">{{ cedar.name|default:'Boys Hostel 1' }} · C-112A</strong>
                 </div>
                 <div style="display: flex; align-items: center; justify-content: center; color: var(--forest); opacity: 0.85;">
                     {% icon 'arrow' 22 %}
                 </div>
                 <div>
                     <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase;">TO</small>
-                    <strong id="modal-to-bed" style="display: block; margin-top: 5px; font-size: 14px; font-weight: 700; color: var(--forest);">Cedar · C-216A · Single</strong>
+                    <strong id="modal-to-bed" style="display: block; margin-top: 5px; font-size: 14px; font-weight: 700; color: var(--forest);">{{ cedar.name|default:'Boys Hostel 1' }} · C-216A · Single</strong>
                 </div>
             </div>
 
@@ -230,7 +230,8 @@
     let selectedRoomNumber = '{% if initial_room %}{{ initial_room.room_number }}{% elif rooms %}{{ rooms.0.room_number }}{% else %}C-214{% endif %}';
     let currentStudentId = 'STU-204810';
     let currentStudentName = 'Amara Mensah';
-    let currentAssignedBed = 'Cedar · ' + selectedRoomNumber + 'A';
+    const activeHostelName = "{{ cedar.name|default:'Boys Hostel 1'|escapejs }}";
+    let currentAssignedBed = activeHostelName + ' · ' + selectedRoomNumber + 'A';
 
     function changeFloor(floor) {
         const floorSelect = document.getElementById('floor-select');
@@ -339,7 +340,7 @@
         if (firstOccupied) {
             currentStudentId = firstOccupied.student_id || 'STU-204810';
             currentStudentName = firstOccupied.student_name || 'Amara Mensah';
-            currentAssignedBed = `Cedar · ${room.room_number}${firstOccupied.letter}`;
+            currentAssignedBed = `${activeHostelName} · ${room.room_number}${firstOccupied.letter}`;
 
             if (titleEl) titleEl.textContent = `Reassign bed ${firstOccupied.letter} (${currentStudentName})`;
             if (descEl) descEl.textContent = `Move ${currentStudentName} (${currentStudentId}) from ${currentAssignedBed} to an available bed.`;
@@ -348,7 +349,7 @@
                 openBtn.textContent = 'Review reassignment';
             }
         } else {
-            currentAssignedBed = `Cedar · ${room.room_number}A`;
+            currentAssignedBed = `${activeHostelName} · ${room.room_number}A`;
             if (titleEl) titleEl.textContent = `Room ${room.room_number} is Open`;
             if (descEl) descEl.textContent = `All beds in this room are currently available. Reassign an incoming student here.`;
             if (openBtn) {
@@ -366,7 +367,7 @@
             return;
         }
 
-        const fromBed = currentAssignedBed || `Cedar · ${selectedRoomNumber}A`;
+        const fromBed = currentAssignedBed || `${activeHostelName} · ${selectedRoomNumber}A`;
         document.getElementById('modal-from-bed').textContent = fromBed;
         document.getElementById('modal-to-bed').textContent = targetBed;
         document.getElementById('modal-run-label').textContent = '{{ active_run_id|default:"AR-2025-04" }}';
@@ -667,7 +668,7 @@
                         card.title = 'Drag onto a vacant room tile on the floor map to reassign';
                         card.ondragstart = (e) => {
                             const letter = letterEl.textContent.trim();
-                            const fromBed = `Cedar · ${selectedRoomNumber}${letter}`;
+                            const fromBed = `${activeHostelName} · ${selectedRoomNumber}${letter}`;
                             e.dataTransfer.setData('application/json', JSON.stringify({
                                 student_id: currentStudentId,
                                 from_bed: fromBed,
@@ -711,9 +712,9 @@
                 try {
                     payload = JSON.parse(e.dataTransfer.getData('application/json') || '{}');
                 } catch (err) {}
-                const fromBed = payload.from_bed || currentAssignedBed || `Cedar · ${selectedRoomNumber}A`;
+                const fromBed = payload.from_bed || currentAssignedBed || `${activeHostelName} · ${selectedRoomNumber}A`;
                 if (payload.student_id) currentStudentId = payload.student_id;
-                const targetBed = `Cedar · ${roomNo}${vacantBed.letter} · ${roomObj.room_type || 'Room'}`;
+                const targetBed = `${activeHostelName} · ${roomNo}${vacantBed.letter} · ${roomObj.room_type || 'Room'}`;
 
                 window._pendingDragDrop = true;
                 document.getElementById('modal-from-bed').textContent = fromBed;

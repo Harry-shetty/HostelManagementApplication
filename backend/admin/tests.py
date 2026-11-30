@@ -173,23 +173,60 @@ class AdminAppTests(TestCase):
         from housing.models import AuditLog
         self.assertTrue(AuditLog.objects.filter(action__contains='C-112A to Cedar · C-216A').exists())
 
-    def test_applications_page_renders_mock_data(self):
+    def test_applications_page_renders_db_data(self):
+        from housing.models import Application, AllocationCycle
+        from django.utils import timezone
+        from datetime import timedelta
+        cycle = AllocationCycle.objects.create(
+            cycle_id='CYC-TEST-01',
+            academic_year='2025/26',
+            window_open=timezone.now() - timedelta(days=1),
+            window_close=timezone.now() + timedelta(days=5),
+            is_active=True,
+        )
+        Application.objects.create(
+            application_id='NST-25-90001',
+            student=self.student_obj,
+            cycle=cycle,
+            status='submitted',
+            quota='General Merit',
+        )
         self.client.login(username='admin', password='admin123')
         res = self.client.get('/section/applications/')
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'Student applications &amp; quotas')
-        self.assertContains(res, '2,104')
         self.assertContains(res, 'Amara Mensah')
-        self.assertContains(res, 'NST-25-10482')
+        self.assertContains(res, 'NST-25-90001')
+        self.assertNotContains(res, '2,104')
 
-    def test_waiting_list_page_renders_mock_data(self):
+    def test_waiting_list_page_renders_db_data(self):
+        from housing.models import WaitlistEntry, AllocationCycle
+        from django.utils import timezone
+        from datetime import timedelta
+        cycle = AllocationCycle.objects.create(
+            cycle_id='CYC-TEST-WL',
+            academic_year='2025/26',
+            window_open=timezone.now() - timedelta(days=1),
+            window_close=timezone.now() + timedelta(days=5),
+            is_active=True,
+        )
+        WaitlistEntry.objects.create(
+            student=self.student_obj,
+            cycle=cycle,
+            position=1,
+            tier=1,
+            tier_label='Tier 1 · Medical / Hardship',
+            preferred_hostels='Cedar House',
+            room_type_preference='Single room',
+            status='active',
+        )
         self.client.login(username='admin', password='admin123')
         res = self.client.get('/section/waiting/')
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'Priority waiting list &amp; offers')
-        self.assertContains(res, '162')
-        self.assertContains(res, 'Daniel Kim')
+        self.assertContains(res, 'Amara Mensah')
         self.assertContains(res, 'Tier 1 · Medical / Hardship')
+        self.assertNotContains(res, 'Daniel Kim')
 
     def test_publish_run_creates_approval_and_letters(self):
         from housing.models import AllocationApproval, AllocationLetter
@@ -210,7 +247,7 @@ class AdminAppTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'Reporting &amp; analytics')
         self.assertContains(res, 'CAMPUS OCCUPANCY')
-        self.assertContains(res, 'Boys Hostel 1')
+        self.assertContains(res, 'Cedar House')
 
     def test_audit_view_renders_trail(self):
         self.client.login(username='admin', password='admin123')
@@ -218,3 +255,17 @@ class AdminAppTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'Audit log')
         self.assertContains(res, 'Tamper-Evident Governance Trail Active')
+
+    def test_admin_overview_live_metrics_and_api(self):
+        self.client.login(username='admin', password='admin123')
+        res = self.client.get(reverse('admin-overview'))
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, 'MONDAY, 6 OCTOBER')
+        self.assertNotContains(res, '+84 this week')
+
+        api_res = self.client.get(reverse('api-admin-overview-live'))
+        self.assertEqual(api_res.status_code, 200)
+        payload = api_res.json()
+        self.assertEqual(payload['status'], 'success')
+        self.assertEqual(payload['data']['hostel_count'], 1)
+        self.assertEqual(payload['data']['draft_run_id'], 'AR-2025-04')

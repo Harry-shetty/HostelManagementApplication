@@ -46,7 +46,7 @@
     <div class="run-metrics">
         <div>
             <small>ALLOCATED</small>
-            <strong>{{ run.allocated_count|default:"1,942" }}</strong>
+            <strong>{{ run.allocated_count|default:0 }}</strong>
             <span>92.3% of applicants</span>
         </div>
         <div>
@@ -157,7 +157,7 @@
         </div>
 
         <div class="pagination">
-            <span>Showing {{ records|length }} of 1,942 allocations</span>
+            <span>Showing {{ records|length }} of {{ run.allocated_count|default:records|length }} allocations</span>
             <div>
                 <button type="button" disabled>‹</button>
                 <button type="button" class="current">1</button>

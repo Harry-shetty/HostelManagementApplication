@@ -800,14 +800,14 @@
                                     <small>Approve or reject student uploads</small>
                                 </div>
                             </a>
-                            <a href="{% url 'placeholder' 'applications' %}" class="dropdown-link {% if active_view == 'applications' %}active{% endif %}">
+                            <a href="{% url 'admin-applications' %}" class="dropdown-link {% if active_view == 'applications' %}active{% endif %}">
                                 <span class="dropdown-icon">{% icon 'file' 16 %}</span>
                                 <div>
                                     <strong>Applications</strong>
                                     <small>Review student submissions &amp; quotas</small>
                                 </div>
                             </a>
-                            <a href="{% url 'placeholder' 'waiting' %}" class="dropdown-link {% if active_view == 'waiting' %}active{% endif %}">
+                            <a href="{% url 'admin-waiting-list' %}" class="dropdown-link {% if active_view == 'waiting' %}active{% endif %}">
                                 <span class="dropdown-icon">{% icon 'list' 16 %}</span>
                                 <div>
                                     <strong>Waiting List</strong>
@@ -869,13 +869,6 @@
                                     <small>Occupancy metrics &amp; stats</small>
                                 </div>
                             </a>
-                            <a href="{% url 'placeholder' 'settings' %}" class="dropdown-link {% if active_view == 'settings' %}active{% endif %}">
-                                <span class="dropdown-icon">{% icon 'settings' 16 %}</span>
-                                <div>
-                                    <strong>System Settings</strong>
-                                    <small>Rules &amp; allocation cycle config</small>
-                                </div>
-                            </a>
                         </div>
                     </div>
                 {% else %}
@@ -918,37 +911,9 @@
                         </div>
                     </div>
 
-                    <!-- Support Dropdown -->
-                    <div class="nav-dropdown">
-                        <a href="{% url 'placeholder' 'help' %}" class="nav-item has-dropdown {% if active_view in 'help notifications student-profile' %}active{% endif %}">
-                            {% icon 'help' %}<span>Support</span>
-                            <span class="dropdown-chevron">{% icon 'chevron-down' 12 %}</span>
-                        </a>
-                        <div class="nav-dropdown-menu">
-                            <a href="{% url 'student-profile' %}" class="dropdown-link {% if active_view == 'student-profile' %}active{% endif %}">
-                                <span class="dropdown-icon">{% icon 'users' 16 %}</span>
-                                <div>
-                                    <strong>My Profile</strong>
-                                    <small>Personal details &amp; preferences</small>
-                                </div>
-                            </a>
-                            <a href="{% url 'placeholder' 'help' %}" class="dropdown-link {% if active_view == 'help' %}active{% endif %}">
-                                <span class="dropdown-icon">{% icon 'help' 16 %}</span>
-                                <div>
-                                    <strong>Help &amp; FAQ</strong>
-                                    <small>Policies, guidelines &amp; contacts</small>
-                                </div>
-                            </a>
-                            <a href="{% url 'placeholder' 'notifications' %}" class="dropdown-link {% if active_view == 'notifications' %}active{% endif %}">
-                                <span class="dropdown-icon">{% icon 'bell' 16 %}</span>
-                                <div>
-                                    <strong>Notifications</strong>
-                                    <small>3 unread cycle updates</small>
-                                </div>
-                                <b>3</b>
-                            </a>
-                        </div>
-                    </div>
+                    <a href="{% url 'student-profile' %}" class="nav-item {% if active_view == 'student-profile' %}active{% endif %}" title="Personal details, preferences &amp; bed map">
+                        {% icon 'users' %}<span>My Profile</span>
+                    </a>
                 {% endif %}
             </nav>
 

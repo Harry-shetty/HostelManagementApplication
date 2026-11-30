@@ -62,53 +62,20 @@
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
-            <!-- Quota 1 -->
+            {% for q in quota_cards %}
             <div style="padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbf9;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <strong style="font-size: 13px; color: var(--ink);">First-Year Freshers</strong>
-                    <span style="font-size: 12px; font-weight: 700; color: var(--forest);">95.8%</span>
+                    <strong style="font-size: 13px; color: var(--ink);">{{ q.label }}</strong>
+                    <span style="font-size: 12px; font-weight: 700; color: var(--forest);">{{ q.pct }}%</span>
                 </div>
                 <div style="width: 100%; height: 8px; border-radius: 4px; background: #e0e5e2; overflow: hidden; margin-bottom: 6px;">
-                    <div style="width: 95.8%; height: 100%; background: var(--forest); border-radius: 4px;"></div>
+                    <div style="width: {{ q.pct }}%; height: 100%; background: var(--forest); border-radius: 4px;"></div>
                 </div>
-                <small style="color: var(--muted); font-size: 11px;">1,150 filled / 1,200 quota</small>
+                <small style="color: var(--muted); font-size: 11px;">{{ q.count }} applications in cohort</small>
             </div>
-
-            <!-- Quota 2 -->
-            <div style="padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbf9;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <strong style="font-size: 13px; color: var(--ink);">Continuing Students</strong>
-                    <span style="font-size: 12px; font-weight: 700; color: var(--forest);">96.7%</span>
-                </div>
-                <div style="width: 100%; height: 8px; border-radius: 4px; background: #e0e5e2; overflow: hidden; margin-bottom: 6px;">
-                    <div style="width: 96.7%; height: 100%; background: var(--forest); border-radius: 4px;"></div>
-                </div>
-                <small style="color: var(--muted); font-size: 11px;">580 filled / 600 quota</small>
-            </div>
-
-            <!-- Quota 3 -->
-            <div style="padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbf9;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <strong style="font-size: 13px; color: var(--ink);">Postgraduates</strong>
-                    <span style="font-size: 12px; font-weight: 700; color: var(--forest);">91.4%</span>
-                </div>
-                <div style="width: 100%; height: 8px; border-radius: 4px; background: #e0e5e2; overflow: hidden; margin-bottom: 6px;">
-                    <div style="width: 91.4%; height: 100%; background: var(--forest); border-radius: 4px;"></div>
-                </div>
-                <small style="color: var(--muted); font-size: 11px;">320 filled / 350 quota</small>
-            </div>
-
-            <!-- Quota 4 -->
-            <div style="padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbf9;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <strong style="font-size: 13px; color: var(--ink);">International Scholars</strong>
-                    <span style="font-size: 12px; font-weight: 700; color: var(--forest);">94.3%</span>
-                </div>
-                <div style="width: 100%; height: 8px; border-radius: 4px; background: #e0e5e2; overflow: hidden; margin-bottom: 6px;">
-                    <div style="width: 94.3%; height: 100%; background: var(--forest); border-radius: 4px;"></div>
-                </div>
-                <small style="color: var(--muted); font-size: 11px;">330 filled / 350 quota</small>
-            </div>
+            {% empty %}
+            <p style="color: var(--muted); font-size: 13px; margin: 0;">No quota applications recorded yet.</p>
+            {% endfor %}
         </div>
     </section>
 
@@ -117,16 +84,16 @@
         <div class="table-tools">
             <div class="tabs">
                 <a href="?filter=all" class="{% if current_filter == 'all' or not current_filter %}active{% endif %}">
-                    All Submissions 2,104
+                    All Submissions {{ total_applications|default:0 }}
                 </a>
                 <a href="?filter=under_review" class="{% if current_filter == 'under_review' %}active{% endif %}">
-                    Under Review 126
+                    Under Review {{ under_review_count|default:0 }}
                 </a>
                 <a href="?filter=verified" class="{% if current_filter == 'verified' %}active{% endif %}">
-                    Verified 1,942
+                    Verified {{ verified_count|default:0 }}
                 </a>
                 <a href="?filter=special" class="{% if current_filter == 'special' %}active{% endif %}">
-                    Special Accommodations 36
+                    Special Accommodations {{ special_count|default:0 }}
                 </a>
             </div>
             <form method="GET" style="display: flex; gap: 8px;">
@@ -285,11 +252,11 @@ function approveApplication(id, name) {
 }
 
 function batchVerifyPrompt() {
-    alert('Batch Verification Complete: 126 applications meeting all criteria have been verified.');
+    alert('Batch Verification Complete: {{ under_review_count|default:0 }} applications meeting all criteria have been verified.');
 }
 
 function exportApplicationsCSV() {
-    alert('Exporting 2,104 student submissions to applications_2025_26.csv...');
+    alert('Exporting {{ total_applications|default:0 }} student submissions to applications.csv...');
 }
 
 window.addEventListener('click', function(e) {

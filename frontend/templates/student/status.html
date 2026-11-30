@@ -143,7 +143,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
             <div>
                 <span class="eyebrow">CONFIRMED RESIDENTIAL ASSIGNMENT</span>
-                <h2 style="margin: 0; font-size: 20px; color: var(--forest);">{{ letter.hostel_name|default:'Cedar House' }} &middot; Room {{ letter.room_number|default:'C-214' }}{{ letter.bed_letter|default:'A' }}</h2>
+                <h2 style="margin: 0; font-size: 20px; color: var(--forest);">{{ letter.hostel_name|default:'Boys Hostel 1' }} &middot; Room {{ letter.room_number|default:'C-214' }}{{ letter.bed_letter|default:'A' }}</h2>
             </div>
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                 <a href="{% url 'student-letter' %}" class="btn btn-primary" target="_blank" style="padding: 0 20px;">
@@ -312,10 +312,14 @@
                 <div class="form-group" style="display: flex; flex-direction: column; gap: 6px;">
                     <label style="font-size: 11px; font-weight: 700; color: var(--forest); text-transform: uppercase;">Preferred Alternative Residence</label>
                     <select name="preferred_hostel" required style="width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px;">
-                        <option value="Maple Court">Maple Court (Central Campus · Ensuite)</option>
-                        <option value="Willow Hall">Willow Hall (East Campus · Accessible)</option>
-                        <option value="Oak Residence">Oak Residence (West Campus · Quiet Zone)</option>
-                        <option value="Pine Lodge">Pine Lodge (South Campus)</option>
+                        <option value="Boys Hostel 1">Boys Hostel 1 (North Campus · Single &amp; twin rooms)</option>
+                        <option value="Boys Hostel 2">Boys Hostel 2 (Central Campus · Ensuite rooms)</option>
+                        <option value="Boys Hostel 3">Boys Hostel 3 (East Campus · Twin &amp; triple rooms)</option>
+                        <option value="Boys Hostel 4">Boys Hostel 4 (West Campus · Studio &amp; single rooms)</option>
+                        <option value="Boys Hostel 5">Boys Hostel 5 (South Campus · Shared apartments)</option>
+                        <option value="Boys Hostel 6">Boys Hostel 6 (North-West Campus · Deluxe AC rooms)</option>
+                        <option value="Boys Hostel 7">Boys Hostel 7 (Science Quad · Postgraduate single suites)</option>
+                        <option value="Boys Hostel 8">Boys Hostel 8 (Sports Complex · Multi-sharing standard rooms)</option>
                     </select>
                 </div>
 

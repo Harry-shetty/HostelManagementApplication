@@ -8,7 +8,7 @@
 <div class="page">
     <div class="page-heading">
         <div>
-            <span class="eyebrow">ALLOCATION GOVERNANCE · DRAFT AR-2025-04</span>
+            <span class="eyebrow">ALLOCATION GOVERNANCE · {{ active_run_id|default:'NO ACTIVE RUN' }}</span>
             <h1>Priority waiting list &amp; offers</h1>
             <p>Manage ranked priority queues, monitor expiring room offers, and audit algorithmic vacancy backfills.</p>
         </div>
@@ -17,7 +17,7 @@
                 {% icon 'download' %} Export CSV
             </button>
             <button class="btn btn-primary" type="button" onclick="dispatchOffersPrompt()">
-                {% icon 'spark' %} Dispatch Next Offers (14)
+                {% icon 'spark' %} Dispatch Next Offers ({{ pending_offers_count|default:0 }})
             </button>
         </div>
     </div>
@@ -26,27 +26,27 @@
     <div class="run-metrics" style="grid-template-columns: repeat(5, 1fr); margin-bottom: 24px;">
         <div>
             <small>TOTAL WAITLISTED</small>
-            <strong>162</strong>
-            <span>7.7% of all applicants</span>
+            <strong>{{ total_waitlisted|default:0 }}</strong>
+            <span>{{ waitlist_pct|default:0 }}% of all applicants</span>
         </div>
         <div>
             <small>TIER 1 HIGH PRIORITY</small>
-            <strong style="color: var(--danger, #dc2626);">28</strong>
+            <strong style="color: var(--danger, #dc2626);">{{ tier1_count|default:0 }}</strong>
             <span>Medical, care &amp; hardship</span>
         </div>
         <div class="metric-warning">
             <small>PENDING OFFERS</small>
-            <strong class="warning-text">14</strong>
+            <strong class="warning-text">{{ pending_offers_count|default:0 }}</strong>
             <span>Awaiting student confirmation</span>
         </div>
         <div>
             <small>PLACED THIS CYCLE</small>
-            <strong class="success-text">32</strong>
+            <strong class="success-text">{{ placed_count|default:0 }}</strong>
             <span>Reallocated from drops</span>
         </div>
         <div>
-            <small>AVG TIME TO OFFER</small>
-            <strong>4.2 days</strong>
+            <small>QUEUE STATUS</small>
+            <strong>Active</strong>
             <span>Dynamic queue clearing</span>
         </div>
     </div>
@@ -65,7 +65,7 @@
             <div style="padding: 16px; border: 1px solid #f2d2ce; border-radius: 12px; background: #fffaf9;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
                     <span class="tag tag-danger" style="font-weight: 700;">Tier 1 · Guaranteed / Medical</span>
-                    <strong style="margin-left: auto; color: var(--danger);">28 queued</strong>
+                    <strong style="margin-left: auto; color: var(--danger);">{{ tier1_count|default:0 }} queued</strong>
                 </div>
                 <p style="margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45;">Disability mobility accommodations, care-leavers, and registered medical ground-floor needs. Zero bypass allowed.</p>
             </div>
@@ -73,15 +73,15 @@
             <div style="padding: 16px; border: 1px solid #cce3ea; border-radius: 12px; background: #f6fbfa;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
                     <span class="tag tag-info" style="font-weight: 700;">Tier 2 · Distance &amp; Overseas</span>
-                    <strong style="margin-left: auto; color: var(--blue);">74 queued</strong>
+                    <strong style="margin-left: auto; color: var(--blue);">{{ tier2_count|default:0 }} queued</strong>
                 </div>
-                <p style="margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45;">International scholars and non-local students residing &gt; 50 miles from campus with no regional alternatives.</p>
+                <p style="margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45;">International scholars and non-local students residing &gt; 50 km from campus with no regional alternatives.</p>
             </div>
 
             <div style="padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fafbf9;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
                     <span class="tag tag-neutral" style="font-weight: 700;">Tier 3 · General Ballot</span>
-                    <strong style="margin-left: auto; color: var(--ink);">60 queued</strong>
+                    <strong style="margin-left: auto; color: var(--ink);">{{ tier3_count|default:0 }} queued</strong>
                 </div>
                 <p style="margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45;">Continuing undergraduate applicants entered into the general random tie-breaking reproducibility seed queue.</p>
             </div>
@@ -93,16 +93,16 @@
         <div class="table-tools">
             <div class="tabs">
                 <a href="?filter=all" class="{% if current_filter == 'all' or not current_filter %}active{% endif %}">
-                    All Waitlisted 162
+                    All Waitlisted {{ total_waitlisted|default:0 }}
                 </a>
                 <a href="?filter=tier1" class="{% if current_filter == 'tier1' %}active{% endif %}">
-                    Tier 1 Priority 28
+                    Tier 1 Priority {{ tier1_count|default:0 }}
                 </a>
                 <a href="?filter=pending" class="{% if current_filter == 'pending' %}active{% endif %}">
-                    Pending Offers 14
+                    Pending Offers {{ pending_offers_count|default:0 }}
                 </a>
                 <a href="?filter=placed" class="{% if current_filter == 'placed' %}active{% endif %}">
-                    Recently Placed 32
+                    Recently Placed {{ placed_count|default:0 }}
                 </a>
             </div>
             <form method="GET" style="display: flex; gap: 8px;">

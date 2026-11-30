@@ -12,11 +12,14 @@ from housing.models import (
 )
 
 PHOTOS = {
-    'cedar': 'https://images.unsplash.com/photo-1753764403695-f43eb7cbead4?auto=format&fit=crop&w=1200&q=85',
-    'maple': 'https://images.unsplash.com/photo-1596276020587-8044fe049813?auto=format&fit=crop&w=1200&q=85',
-    'willow': 'https://images.unsplash.com/photo-1709949908229-53f3898aceab?auto=format&fit=crop&w=1200&q=85',
-    'oak': 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=1200&q=85',
-    'pine': 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=85',
+    'bh1': '/static/images/hostels/boys-hostel-1.jpg',
+    'bh2': '/static/images/hostels/boys-hostel-2.jpg',
+    'bh3': '/static/images/hostels/boys-hostel-3.jpg',
+    'bh4': '/static/images/hostels/boys-hostel-4.jpg',
+    'bh5': '/static/images/hostels/boys-hostel-5.jpg',
+    'bh6': '/static/images/hostels/boys-hostel-6.jpg',
+    'bh7': '/static/images/hostels/boys-hostel-7.jpg',
+    'bh8': '/static/images/hostels/boys-hostel-8.jpg',
 }
 
 def make_digest(action: str, actor: str, ts_str: str) -> str:
@@ -142,7 +145,7 @@ class Command(BaseCommand):
             beds_available=18,
             total_beds=60,
             occupancy_percent=88,
-            image_url=PHOTOS['cedar'],
+            image_url=PHOTOS['bh1'],
             room_summary='Single & twin rooms',
             tags=['Wi-Fi', 'Study rooms', 'Laundry']
         )
@@ -154,7 +157,7 @@ class Command(BaseCommand):
             beds_available=11,
             total_beds=55,
             occupancy_percent=79,
-            image_url=PHOTOS['maple'],
+            image_url=PHOTOS['bh2'],
             room_summary='Ensuite rooms',
             tags=['Gym', 'Courtyard', 'Kitchen']
         )
@@ -166,7 +169,7 @@ class Command(BaseCommand):
             beds_available=26,
             total_beds=70,
             occupancy_percent=74,
-            image_url=PHOTOS['willow'],
+            image_url=PHOTOS['bh3'],
             room_summary='Twin & triple rooms',
             tags=['Accessible', 'Library', 'Café']
         )
@@ -178,7 +181,7 @@ class Command(BaseCommand):
             beds_available=15,
             total_beds=50,
             occupancy_percent=68,
-            image_url=PHOTOS['oak'],
+            image_url=PHOTOS['bh4'],
             room_summary='Studio & single rooms',
             tags=['Quiet zone', 'Bicycle storage', 'Balcony']
         )
@@ -190,7 +193,7 @@ class Command(BaseCommand):
             beds_available=20,
             total_beds=45,
             occupancy_percent=56,
-            image_url=PHOTOS['pine'],
+            image_url=PHOTOS['bh5'],
             room_summary='Shared apartments',
             tags=['Garden', 'Games room', 'Dining hall']
         )
@@ -202,7 +205,7 @@ class Command(BaseCommand):
             beds_available=16,
             total_beds=60,
             occupancy_percent=80,
-            image_url=PHOTOS['cedar'],
+            image_url=PHOTOS['bh6'],
             room_summary='Deluxe AC rooms',
             tags=['Wi-Fi', 'Study rooms', 'AC']
         )
@@ -214,7 +217,7 @@ class Command(BaseCommand):
             beds_available=12,
             total_beds=55,
             occupancy_percent=85,
-            image_url=PHOTOS['maple'],
+            image_url=PHOTOS['bh7'],
             room_summary='Postgraduate single suites',
             tags=['Gym', 'Café', 'Library']
         )
@@ -226,7 +229,7 @@ class Command(BaseCommand):
             beds_available=22,
             total_beds=65,
             occupancy_percent=72,
-            image_url=PHOTOS['pine'],
+            image_url=PHOTOS['bh8'],
             room_summary='Multi-sharing standard rooms',
             tags=['Garden', 'Bicycle storage', 'Dining hall']
         )
