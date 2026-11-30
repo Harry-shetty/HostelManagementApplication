@@ -1,26 +1,31 @@
 {% extends 'base.html' %}
 {% load housing_tags %}
 
-{% block title %}Interactive Bed Map | Nestora Admin{% endblock %}
-{% block topbar_title %}Interactive Bed Map · {{ cedar.name|default:'Boys Hostel 1' }}{% endblock %}
+{% block title %}Interactive Bed Map · {{ hostel.name|default:'Hostels' }} | Nestora Admin{% endblock %}
+{% block topbar_title %}Interactive Bed Map · {{ hostel.name|default:'Boys Hostel 1' }}{% endblock %}
 
 {% block content %}
 <div class="page bed-page">
     <div class="page-heading compact">
         <div>
-            <span class="eyebrow">INVENTORY · {{ cedar.name|default:'BOYS HOSTEL 1'|upper }}</span>
+            <span class="eyebrow">INVENTORY · {{ hostel.name|default:'BOYS HOSTEL 1'|upper }}</span>
             <h1>Interactive bed map</h1>
-            <p>View live room inventory and manage draft assignments.</p>
+            <p>View live room inventory across all campus hostels and manage draft assignments.</p>
         </div>
-        <div class="heading-actions">
-            <select id="floor-select" onchange="changeFloor(this.value)">
-                <option value="Floor 1" {% if floor == 'Floor 1' %}selected{% endif %}>Floor 1</option>
-                <option value="Floor 2" {% if floor == 'Floor 2' %}selected{% endif %}>Floor 2</option>
-                <option value="Floor 3" {% if floor == 'Floor 3' %}selected{% endif %}>Floor 3</option>
+        <div class="heading-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <select id="hostel-select" aria-label="Select hostel" onchange="window.location.href='?hostel=' + encodeURIComponent(this.value)">
+                {% for h in all_hostels %}
+                <option value="{{ h.slug }}" {% if hostel and h.id == hostel.id %}selected{% endif %}>{{ h.name }} · {{ h.room_summary|default:'Hostel' }}</option>
+                {% endfor %}
             </select>
-            <button class="btn btn-secondary" type="button">
-                {% icon 'filter' %} Filters
-            </button>
+            <select id="floor-select" aria-label="Select floor" onchange="changeFloor(this.value)">
+                {% for fl in available_floors %}
+                <option value="{{ fl }}" {% if fl == floor %}selected{% endif %}>{{ fl }}</option>
+                {% endfor %}
+            </select>
+            <a href="{% url 'inventory-manage' %}" class="btn btn-secondary">
+                {% icon 'building' 15 %} Manage inventory
+            </a>
         </div>
     </div>
 

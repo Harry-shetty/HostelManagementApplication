@@ -67,6 +67,7 @@ def clear_data_caches(hostel_id=None):
     cache.delete_many(DATA_CACHE_KEYS)
     if hostel_id:
         cache.delete(f"student_bedmap_rooms_{hostel_id}")
+        cache.delete(f"bedmap_hostel_inventory_{hostel_id}")
 
 
 @receiver(post_save, sender=Bed)

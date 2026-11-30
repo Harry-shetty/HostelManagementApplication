@@ -541,6 +541,53 @@ class Command(BaseCommand):
                 )
                 seeded_beds[f"{room_num}B"] = bed_wb
 
+        # Boys Hostel 4 through Boys Hostel 8: rooms & beds matching each Indian hostel tier
+        extra_hostel_specs = [
+            (oak, 'BH4-A', 'Block A (Studio Wing)', 'B4', 'Studio', 1, 'Studio', ['A']),
+            (pine, 'BH5-A', 'Block A (Shared Wing)', 'B5', 'Twin', 2, 'Standard', ['A', 'B']),
+            (bh6, 'BH6-A', 'Block A (Deluxe AC)', 'B6', 'Twin', 2, 'Deluxe AC', ['A', 'B']),
+            (bh7, 'BH7-A', 'Block A (PG Suites)', 'B7', 'Single', 1, 'PG Suite', ['A']),
+            (bh8, 'BH8-A', 'Block A (Standard Multi)', 'B8', 'Triple', 3, 'Standard', ['A', 'B', 'C']),
+        ]
+        for h_obj, blk_code, blk_name, r_prefix, r_type, cap, fee_cat, letters in extra_hostel_specs:
+            blk, _ = Block.objects.get_or_create(
+                hostel=h_obj,
+                code=blk_code,
+                defaults={
+                    'name': blk_name,
+                    'gender_policy': 'male',
+                    'floors_count': 2,
+                    'is_active': True,
+                }
+            )
+            for idx in range(1, 9):
+                f_num = 1 if idx <= 4 else 2
+                r_num = f"{r_prefix}-{f_num}0{idx if idx <= 4 else idx - 4}"
+                is_acc = idx == 1
+                rm = Room.objects.create(
+                    hostel=h_obj,
+                    block=blk,
+                    room_number=r_num,
+                    floor=f"Floor {f_num}",
+                    floor_number=f_num,
+                    wing='Main wing',
+                    gender='Male',
+                    access_type='Accessible' if is_acc else 'Standard',
+                    is_accessible=is_acc,
+                    room_type=r_type,
+                    capacity=cap,
+                    fee_category=fee_cat,
+                    status='active',
+                )
+                for l_idx, letter in enumerate(letters):
+                    Bed.objects.create(
+                        room=rm,
+                        bed_letter=letter,
+                        status='occupied' if (idx <= 3 and l_idx == 0) else 'available',
+                        is_accessible=is_acc,
+                        assigned_student=None,
+                    )
+
         # 6. Applications & Preferences (M2, M4)
         apps_data = [
             (amara, 'NST-25-10482', 'under_review', 60, 3, 'Single room', 'Continuing Students', 'Requested quiet study environment near Computer Science faculty.', [(cedar, 1), (maple, 2), (willow, 3)]),

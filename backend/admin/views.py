@@ -193,18 +193,46 @@ def api_admin_overview_live(request):
 
 @admin_required
 def bedmap_view(request):
-    floor = request.GET.get('floor', 'Floor 2')
-    cedar_data = cache.get('cedar_house_full_inventory')
+    all_hostels = list(Hostel.objects.filter(is_active=True).order_by('name'))
+    requested_slug = request.GET.get('hostel', '').strip()
+    profile = getattr(request.user, 'profile', None)
 
-    if not cedar_data:
-        cedar = Hostel.objects.filter(name='Boys Hostel 1').first() or Hostel.objects.first()
-        all_rooms = list(Room.objects.filter(hostel=cedar).prefetch_related('beds__assigned_student').order_by('floor', 'room_number')) if cedar else []
+    selected_hostel = None
+    if requested_slug:
+        selected_hostel = next((h for h in all_hostels if h.slug == requested_slug), None)
+    if not selected_hostel and profile and profile.role == 'warden' and profile.assigned_hostel:
+        selected_hostel = profile.assigned_hostel
+    if not selected_hostel:
+        selected_hostel = next((h for h in all_hostels if h.name == 'Boys Hostel 1'), None) or (all_hostels[0] if all_hostels else None)
 
-        rooms_by_floor = {'Floor 1': [], 'Floor 2': [], 'Floor 3': []}
+    cache_key = f"bedmap_hostel_inventory_{selected_hostel.id}" if selected_hostel else 'cedar_house_full_inventory'
+    hostel_data = cache.get(cache_key)
+
+    if not hostel_data:
+        all_rooms = (
+            list(
+                Room.objects.filter(hostel=selected_hostel)
+                .prefetch_related('beds__assigned_student')
+                .order_by('floor_number', 'room_number')
+            )
+            if selected_hostel else []
+        )
+
+        # Dynamically discover all floors for this hostel
+        available_floors = []
+        seen_floors = set()
+        for r in all_rooms:
+            if r.floor not in seen_floors:
+                seen_floors.add(r.floor)
+                available_floors.append(r.floor)
+        if not available_floors:
+            available_floors = ['Floor 1']
+
+        rooms_by_floor = {f_name: [] for f_name in available_floors}
         rooms_data = {}
         floor_metrics = {}
 
-        for f_name in ['Floor 1', 'Floor 2', 'Floor 3']:
+        for f_name in available_floors:
             f_rooms = [r for r in all_rooms if r.floor == f_name]
             rooms_by_floor[f_name] = f_rooms
 
@@ -216,19 +244,19 @@ def bedmap_view(request):
 
             for r in f_rooms:
                 beds_list = []
-                for b in r.beds.all():
+                for b in sorted(r.beds.all(), key=lambda x: x.bed_letter):
                     total_beds += 1
-                    if b.status == 'available': available_count += 1
-                    elif b.status == 'occupied': occupied_count += 1
-                    elif b.status == 'reserved': reserved_count += 1
-                    if b.is_accessible: accessible_count += 1
+                    if b.status == 'available':
+                        available_count += 1
+                    elif b.status == 'occupied':
+                        occupied_count += 1
+                    elif b.status == 'reserved':
+                        reserved_count += 1
+                    if b.is_accessible or r.is_accessible:
+                        accessible_count += 1
 
                     st_name = b.assigned_student.name if b.assigned_student else None
                     st_id = b.assigned_student.student_id if b.assigned_student else None
-                    if not st_name and b.status == 'occupied':
-                        if r.room_number in ('C-214', 'C-112') and b.bed_letter == 'A':
-                            st_name = 'Amara Mensah'
-                            st_id = 'STU-204810'
 
                     beds_list.append({
                         'letter': b.bed_letter,
@@ -244,7 +272,7 @@ def bedmap_view(request):
                     'room_type': r.room_type,
                     'gender': r.gender,
                     'access': r.access_type,
-                    'beds': beds_list
+                    'beds': beds_list,
                 }
 
             floor_metrics[f_name] = {
@@ -256,12 +284,12 @@ def bedmap_view(request):
             }
 
         active_run = AllocationRun.objects.order_by('-created_at').first()
-        run_id = active_run.run_id if active_run else 'AR-2025-04'
+        run_id = active_run.run_id if active_run else 'No active run'
 
         draft_assigned_codes = set()
         if active_run:
             for lbl in active_run.records.values_list('assigned_bed_label', flat=True):
-                m = re.search(r'([A-Z]-\d+)\s*([A-C])?', lbl)
+                m = re.search(r'([A-Z0-9]+-\d+)\s*([A-D])?', lbl)
                 if m:
                     room_no = m.group(1)
                     letter = m.group(2) if m.group(2) else 'A'
@@ -278,8 +306,9 @@ def bedmap_view(request):
             if f"{b.room.room_number}{b.bed_letter}" not in draft_assigned_codes
         ]
 
-        cedar_data = {
-            'hostel': cedar,
+        hostel_data = {
+            'hostel': selected_hostel,
+            'available_floors': available_floors,
             'all_rooms': all_rooms,
             'rooms_by_floor': rooms_by_floor,
             'rooms_data_json': json.dumps(rooms_data),
@@ -288,38 +317,50 @@ def bedmap_view(request):
             'run_id': run_id,
             'available_target_beds': all_vacant,
         }
-        cache.set('cedar_house_full_inventory', cedar_data, 1800)
+        cache.set(cache_key, hostel_data, 300)
 
-    f_metrics = cedar_data['floor_metrics'].get(floor, {
-        'total_beds': 48, 'available_count': 16, 'occupied_count': 28, 'reserved_count': 2, 'accessible_count': 2
+    available_floors = hostel_data['available_floors']
+    requested_floor = request.GET.get('floor', '').strip()
+    if requested_floor in available_floors:
+        floor = requested_floor
+    elif 'Floor 2' in available_floors and not requested_slug:
+        floor = 'Floor 2'
+    else:
+        floor = available_floors[0]
+
+    f_metrics = hostel_data['floor_metrics'].get(floor, {
+        'total_beds': 0, 'available_count': 0, 'occupied_count': 0, 'reserved_count': 0, 'accessible_count': 0
     })
-    rooms_for_floor = cedar_data['rooms_by_floor'].get(floor, [])
+    rooms_for_floor = hostel_data['rooms_by_floor'].get(floor, [])
 
-    cedar = cedar_data['hostel']
-    all_vacant = cedar_data.get('available_target_beds', [])
-    same_hostel_same_floor = [b for b in all_vacant if b.room.hostel == cedar and b.room.floor == floor]
-    same_hostel_other_floor = [b for b in all_vacant if b.room.hostel == cedar and b.room.floor != floor]
-    other_hostels = [b for b in all_vacant if b.room.hostel != cedar]
+    cedar = hostel_data['hostel']
+    all_vacant = hostel_data.get('available_target_beds', [])
+    same_hostel_same_floor = [b for b in all_vacant if cedar and b.room.hostel_id == cedar.id and b.room.floor == floor]
+    same_hostel_other_floor = [b for b in all_vacant if cedar and b.room.hostel_id == cedar.id and b.room.floor != floor]
+    other_hostels = [b for b in all_vacant if not cedar or b.room.hostel_id != cedar.id]
     available_target_beds = same_hostel_same_floor + same_hostel_other_floor + other_hostels
 
-    all_r = cedar_data.get('all_rooms', [])
+    all_r = hostel_data.get('all_rooms', [])
     initial_room = rooms_for_floor[0] if rooms_for_floor else (all_r[0] if all_r else None)
 
     ctx = get_base_context(request, 'bedmap', is_admin=True)
     ctx.update({
-        'hostel': cedar_data['hostel'],
+        'all_hostels': all_hostels,
+        'hostel': cedar,
+        'cedar': cedar,
+        'available_floors': available_floors,
         'floor': floor,
         'rooms': rooms_for_floor,
-        'all_rooms': cedar_data.get('all_rooms', rooms_for_floor),
+        'all_rooms': hostel_data.get('all_rooms', rooms_for_floor),
         'initial_room': initial_room,
-        'rooms_data_json': cedar_data['rooms_data_json'],
-        'floor_metrics_json': cedar_data.get('floor_metrics_json', '{}'),
+        'rooms_data_json': hostel_data['rooms_data_json'],
+        'floor_metrics_json': hostel_data.get('floor_metrics_json', '{}'),
         'total_beds': f_metrics['total_beds'],
         'available_count': f_metrics['available_count'],
         'occupied_count': f_metrics['occupied_count'],
         'reserved_count': f_metrics['reserved_count'],
         'accessible_count': f_metrics['accessible_count'],
-        'active_run_id': cedar_data['run_id'],
+        'active_run_id': hostel_data['run_id'],
         'available_target_beds': available_target_beds,
     })
     return render(request, 'admin_panel/bedmap.html', ctx)
