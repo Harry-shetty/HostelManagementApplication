@@ -217,45 +217,54 @@
                         <h3 style="margin: 0; font-size: 16px;">{{ selected_hostel.name }} &middot; <span id="student-floor-title">{{ selected_floor }}</span></h3>
                         <p style="margin: 2px 0 0; font-size: 12px; color: var(--muted);">Click any room to inspect its bed status</p>
                     </div>
-                    <span style="font-size: 12px; color: var(--muted);">View only</span>
+                    <div class="floor-zoom-bar" aria-label="Floor plan zoom controls">
+                        <button type="button" onclick="studentBedmapZoom(-0.15)" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                        <button type="button" class="zoom-pct" id="student-zoom-pct" onclick="studentBedmapZoomReset()" title="Reset to 100%">100%</button>
+                        <button type="button" onclick="studentBedmapZoom(0.15)" title="Zoom in" aria-label="Zoom in">+</button>
+                        <button type="button" onclick="studentBedmapZoomFit()" title="Fit floor plan to screen">Fit</button>
+                    </div>
                 </div>
 
-                <div class="floor-map">
-                    <div class="corridor-label">RESIDENTIAL CORRIDOR</div>
-                    <div class="room-grid" id="student-rooms-grid">
-                        {% for room in bedmap_rooms %}
-                        <button type="button"
-                                class="room-btn {% if initial_room and room.room_number == initial_room.room_number %}selected{% endif %}"
-                                data-room="{{ room.room_number }}"
-                                data-floor="{{ room.floor }}"
-                                style="{% if room.floor != selected_floor %}display: none;{% endif %}"
-                                onclick="studentSelectRoom(this)">
-                            <span>
-                                <strong>{{ room.room_number }}</strong>
-                                <small>{{ room.room_type }} room</small>
-                            </span>
-                            <div>
-                                {% for bed in room.beds.all %}
-                                <i class="{% if student_bed and bed.id == student_bed.id %}available{% else %}{{ bed.status }}{% endif %}"
-                                   style="{% if student_bed and bed.id == student_bed.id %}background: var(--lime); color: var(--forest-dark); border: 1px solid var(--forest); font-weight: 800;{% endif %}"
-                                   title="Bed {{ bed.bed_letter }}: {% if student_bed and bed.id == student_bed.id %}Your Bed{% else %}{{ bed.status|title }}{% endif %}">
-                                    {{ bed.bed_letter }}
-                                </i>
+                <div class="floor-map-viewport" id="student-floor-viewport">
+                    <div class="floor-map-sizer" id="student-floor-sizer">
+                        <div class="floor-map floor-map-canvas" id="student-floor-canvas">
+                            <div class="corridor-label">RESIDENTIAL CORRIDOR</div>
+                            <div class="room-grid" id="student-rooms-grid">
+                                {% for room in bedmap_rooms %}
+                                <button type="button"
+                                        class="room-btn {% if initial_room and room.room_number == initial_room.room_number %}selected{% endif %}"
+                                        data-room="{{ room.room_number }}"
+                                        data-floor="{{ room.floor }}"
+                                        style="{% if room.floor != selected_floor %}display: none;{% endif %}"
+                                        onclick="studentSelectRoom(this)">
+                                    <span>
+                                        <strong>{{ room.room_number }}</strong>
+                                        <small>{{ room.room_type }} room</small>
+                                    </span>
+                                    <div>
+                                        {% for bed in room.beds.all %}
+                                        <i class="{% if student_bed and bed.id == student_bed.id %}available{% else %}{{ bed.status }}{% endif %}"
+                                           style="{% if student_bed and bed.id == student_bed.id %}background: var(--lime); color: var(--forest-dark); border: 1px solid var(--forest); font-weight: 800;{% endif %}"
+                                           title="Bed {{ bed.bed_letter }}: {% if student_bed and bed.id == student_bed.id %}Your Bed{% else %}{{ bed.status|title }}{% endif %}">
+                                            {{ bed.bed_letter }}
+                                        </i>
+                                        {% endfor %}
+                                    </div>
+                                </button>
+                                {% empty %}
+                                <p style="grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 24px 0;">
+                                    No rooms configured for this hostel yet.
+                                </p>
                                 {% endfor %}
                             </div>
-                        </button>
-                        {% empty %}
-                        <p style="grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 24px 0;">
-                            No rooms configured for this hostel yet.
-                        </p>
-                        {% endfor %}
-                    </div>
 
-                    <div class="map-utilities">
-                        <span>STAIRS</span>
-                        <span>LOUNGE</span>
-                        <span>LIFT</span>
-                        <span>LAUNDRY</span>
+                            <div class="map-utilities">
+                                <span>STAIRS</span>
+                                <span>LOUNGE</span>
+                                <span>LIFT</span>
+                                <span>LAUNDRY</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -370,6 +379,34 @@
         if (initialBtn) {
             renderStudentRoomDetails(initialBtn.getAttribute('data-room'));
         }
+
+        let studentZoomScale = 1;
+        function applyStudentZoom(scale) {
+            studentZoomScale = Math.max(0.45, Math.min(1.5, Number(scale.toFixed(2))));
+            const canvas = document.getElementById('student-floor-canvas');
+            const sizer = document.getElementById('student-floor-sizer');
+            const pctEl = document.getElementById('student-zoom-pct');
+            if (!canvas || !sizer) return;
+            canvas.style.transform = 'scale(' + studentZoomScale + ')';
+            sizer.style.width = Math.ceil(canvas.offsetWidth * studentZoomScale) + 'px';
+            sizer.style.height = Math.ceil(canvas.offsetHeight * studentZoomScale) + 'px';
+            if (pctEl) pctEl.textContent = Math.round(studentZoomScale * 100) + '%';
+        }
+        window.studentBedmapZoom = function(delta) { applyStudentZoom(studentZoomScale + delta); };
+        window.studentBedmapZoomReset = function() { applyStudentZoom(1); };
+        window.studentBedmapZoomFit = function() {
+            const viewport = document.getElementById('student-floor-viewport');
+            const canvas = document.getElementById('student-floor-canvas');
+            if (!viewport || !canvas) return;
+            const avail = viewport.clientWidth - 4;
+            const natural = canvas.offsetWidth || 680;
+            applyStudentZoom(avail < natural ? (avail / natural) : 1);
+        };
+        window.addEventListener('load', window.studentBedmapZoomFit);
+        window.addEventListener('resize', function() {
+            const viewport = document.getElementById('student-floor-viewport');
+            if (viewport && viewport.clientWidth < 680) window.studentBedmapZoomFit();
+        });
     })();
     </script>
     {% endif %}

@@ -44,44 +44,56 @@
         <section class="floor-panel">
             <div class="floor-header">
                 <div>
-                    <h2>{{ cedar.name|default:'Boys Hostel 1' }} · <span id="floor-title">{{ floor }}</span></h2>
+                    <h2>{{ hostel.name|default:'Boys Hostel 1' }} · <span id="floor-title">{{ floor }}</span></h2>
                     <p>North wing</p>
                 </div>
-                <span>Updated live · Live Sync</span>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <div class="floor-zoom-bar" aria-label="Floor plan zoom controls">
+                        <button type="button" onclick="bedmapZoom(-0.15)" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                        <button type="button" class="zoom-pct" id="admin-zoom-pct" onclick="bedmapZoomReset()" title="Reset to 100%">100%</button>
+                        <button type="button" onclick="bedmapZoom(0.15)" title="Zoom in" aria-label="Zoom in">+</button>
+                        <button type="button" onclick="bedmapZoomFit()" title="Fit floor plan to screen">Fit</button>
+                    </div>
+                    <span>Updated live · Live Sync</span>
+                </div>
             </div>
             
-            <div class="floor-map">
-                <div class="corridor-label">NORTH CORRIDOR</div>
-                <div class="room-grid" id="rooms-grid">
-                    {% for room in all_rooms %}
-                    <button type="button" 
-                            class="room-btn {% if room.room_number == initial_room.room_number %}selected{% endif %}"
-                            data-room="{{ room.room_number }}"
-                            data-floor="{{ room.floor }}"
-                            data-wing="{{ room.wing }}"
-                            data-gender="{{ room.gender }}"
-                            data-access="{{ room.access_type }}"
-                            data-type="{{ room.room_type }}"
-                            style="{% if room.floor != floor %}display: none;{% endif %}"
-                            onclick="selectRoom(this)">
-                        <span>
-                            <strong>{{ room.room_number }}</strong>
-                            <small>{{ room.room_type }} room</small>
-                        </span>
-                        <div>
-                            {% for bed in room.beds.all %}
-                            <i class="{{ bed.status }}" data-letter="{{ bed.bed_letter }}">{{ bed.bed_letter }}</i>
+            <div class="floor-map-viewport" id="admin-floor-viewport">
+                <div class="floor-map-sizer" id="admin-floor-sizer">
+                    <div class="floor-map floor-map-canvas" id="admin-floor-canvas">
+                        <div class="corridor-label">NORTH CORRIDOR</div>
+                        <div class="room-grid" id="rooms-grid">
+                            {% for room in all_rooms %}
+                            <button type="button" 
+                                    class="room-btn {% if room.room_number == initial_room.room_number %}selected{% endif %}"
+                                    data-room="{{ room.room_number }}"
+                                    data-floor="{{ room.floor }}"
+                                    data-wing="{{ room.wing }}"
+                                    data-gender="{{ room.gender }}"
+                                    data-access="{{ room.access_type }}"
+                                    data-type="{{ room.room_type }}"
+                                    style="{% if room.floor != floor %}display: none;{% endif %}"
+                                    onclick="selectRoom(this)">
+                                <span>
+                                    <strong>{{ room.room_number }}</strong>
+                                    <small>{{ room.room_type }} room</small>
+                                </span>
+                                <div>
+                                    {% for bed in room.beds.all %}
+                                    <i class="{{ bed.status }}" data-letter="{{ bed.bed_letter }}">{{ bed.bed_letter }}</i>
+                                    {% endfor %}
+                                </div>
+                            </button>
                             {% endfor %}
                         </div>
-                    </button>
-                    {% endfor %}
-                </div>
 
-                <div class="map-utilities">
-                    <span>STAIRS</span>
-                    <span>LOUNGE</span>
-                    <span>LIFT</span>
-                    <span>LAUNDRY</span>
+                        <div class="map-utilities">
+                            <span>STAIRS</span>
+                            <span>LOUNGE</span>
+                            <span>LIFT</span>
+                            <span>LAUNDRY</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -731,11 +743,44 @@
         });
     }
 
-    // Initialize room details, drag-to-reassign, and live sync on page load
+    // Zoom controller preserving exact floor plan alignment across all screen sizes
+    let adminZoomScale = 1;
+    function applyAdminZoom(scale) {
+        adminZoomScale = Math.max(0.45, Math.min(1.5, Number(scale.toFixed(2))));
+        const canvas = document.getElementById('admin-floor-canvas');
+        const sizer = document.getElementById('admin-floor-sizer');
+        const pctEl = document.getElementById('admin-zoom-pct');
+        if (!canvas || !sizer) return;
+        canvas.style.transform = `scale(${adminZoomScale})`;
+        sizer.style.width = `${Math.ceil(canvas.offsetWidth * adminZoomScale)}px`;
+        sizer.style.height = `${Math.ceil(canvas.offsetHeight * adminZoomScale)}px`;
+        if (pctEl) pctEl.textContent = `${Math.round(adminZoomScale * 100)}%`;
+    }
+    function bedmapZoom(delta) {
+        applyAdminZoom(adminZoomScale + delta);
+    }
+    function bedmapZoomReset() {
+        applyAdminZoom(1);
+    }
+    function bedmapZoomFit() {
+        const viewport = document.getElementById('admin-floor-viewport');
+        const canvas = document.getElementById('admin-floor-canvas');
+        if (!viewport || !canvas) return;
+        const avail = viewport.clientWidth - 4;
+        const natural = canvas.offsetWidth || 680;
+        applyAdminZoom(avail < natural ? (avail / natural) : 1);
+    }
+    window.addEventListener('resize', function() {
+        const viewport = document.getElementById('admin-floor-viewport');
+        if (viewport && viewport.clientWidth < 680) bedmapZoomFit();
+    });
+
+    // Initialize room details, drag-to-reassign, live sync, and auto-fit zoom on page load
     document.addEventListener('DOMContentLoaded', function() {
         renderRoomDetails(selectedRoomNumber);
         initDragToReassign();
         initBedmapLiveSocket();
+        bedmapZoomFit();
     });
 </script>
 {% endblock %}
