@@ -949,7 +949,6 @@
                         <span class="theme-icon-light">{% icon 'sun' 17 %}</span>
                         <span class="theme-icon-dark">{% icon 'moon' 17 %}</span>
                     </button>
-                    <a href="{% if is_admin %}{% url 'draft' %}{% else %}{% url 'hostels' %}{% endif %}" class="icon-btn search-toggle" aria-label="Search">{% icon 'search' %}</a>
                     <a href="{% if is_admin %}{% url 'audit' %}{% else %}{% url 'status' %}{% endif %}" class="icon-btn has-dot" aria-label="Notifications">
                         {% icon 'bell' %}
                     </a>
