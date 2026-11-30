@@ -658,3 +658,240 @@ a.btn:active,
   background: #1d352a !important;
   border-color: #3a6450 !important;
 }
+
+/* ----------------------------------------------------------------------------
+   9. Full Multi-Viewport Responsive Architecture (Desktop -> Tablet -> Phone)
+   ---------------------------------------------------------------------------- */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+img, svg, canvas, video {
+  max-width: 100%;
+}
+
+.page,
+.panel,
+.card,
+.stat-card,
+.discover-card,
+.match-card,
+.floor-panel,
+.room-panel {
+  min-width: 0;
+}
+
+.table-wrap,
+.op-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+
+/* Wide Desktops (>= 1440px) */
+@media (min-width: 1440px) {
+  .page:not(.narrow) {
+    max-width: 1320px;
+    margin-inline: auto;
+  }
+}
+
+/* Laptops & Landscape Tablets (<= 1120px) */
+@media (max-width: 1120px) {
+  .admin-stats,
+  .run-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)) !important;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .map-layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  .admin-grid,
+  .content-split {
+    grid-template-columns: 1fr !important;
+  }
+
+  .discovery-grid,
+  .match-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Portrait Tablets & Large Phones (<= 768px) */
+@media (max-width: 768px) {
+  .page {
+    padding: 18px 14px 36px !important;
+  }
+
+  .page-heading,
+  .welcome,
+  .progress-action,
+  .panel-head,
+  .floor-header,
+  .table-tools,
+  .match-summary {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .heading-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .heading-actions select,
+  .heading-actions .btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+
+  .welcome h1,
+  .page-heading h1 {
+    font-size: clamp(1.45rem, 6vw, 1.95rem) !important;
+    line-height: 1.15 !important;
+  }
+
+  .deadline {
+    width: 100%;
+  }
+
+  .discovery-tools {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .discovery-tools form,
+  .discovery-tools select,
+  .discovery-tools .btn,
+  .table-tools form,
+  .mini-search,
+  .search-field {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .discovery-grid,
+  .match-grid,
+  .fields-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .room-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .step-track {
+    gap: 6px !important;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .step-track .step b {
+    font-size: 11px !important;
+  }
+
+  .bed-summary {
+    flex-wrap: wrap !important;
+    gap: 8px 14px !important;
+  }
+
+  .bed-summary small {
+    width: 100%;
+    margin-left: 0 !important;
+  }
+
+  .modal {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90dvh !important;
+    overflow-y: auto !important;
+  }
+
+  .profile-form-actions {
+    flex-direction: column-reverse !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .profile-form-actions-right {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .profile-form-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .btn,
+  select,
+  input[type="text"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="password"],
+  input[type="number"],
+  input[type="datetime-local"] {
+    min-height: 40px;
+  }
+}
+
+/* Compact Phones (<= 480px) */
+@media (max-width: 480px) {
+  .admin-stats,
+  .run-metrics,
+  .stats-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .room-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .room-meta,
+  .habit-grid,
+  .match-features {
+    grid-template-columns: 1fr !important;
+  }
+
+  .discover-foot {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+
+  .discover-foot > div {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+
+  .discover-foot .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .map-utilities {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+}
