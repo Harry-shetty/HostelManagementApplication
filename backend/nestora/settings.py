@@ -84,19 +84,21 @@ if USE_POSTGRES:
     if DB_URL:
         import urllib.parse as urlparse
         _url = urlparse.urlparse(DB_URL)
+        _pg_host = _url.hostname or 'localhost'
+        _sslmode = 'prefer' if _pg_host in ('localhost', '127.0.0.1', 'db') else 'require'
         DATABASES = {
             'default': {
                 'ENGINE': 'django.db.backends.postgresql',
                 'NAME': _url.path.lstrip('/') or 'nestora',
                 'USER': _url.username or 'postgres',
                 'PASSWORD': _url.password or '',
-                'HOST': _url.hostname or 'localhost',
+                'HOST': _pg_host,
                 'PORT': str(_url.port or '5432'),
                 'CONN_MAX_AGE': 600,
                 'CONN_HEALTH_CHECKS': False,
                 'OPTIONS': {
                     'connect_timeout': 10,
-                    'sslmode': 'require',
+                    'sslmode': _sslmode,
                     'keepalives': 1,
                     'keepalives_idle': 30,
                     'keepalives_interval': 10,
@@ -105,19 +107,21 @@ if USE_POSTGRES:
             }
         }
     else:
+        _pg_host = os.getenv('POSTGRES_HOST', os.getenv('DB_HOST', 'localhost'))
+        _sslmode = 'prefer' if _pg_host in ('localhost', '127.0.0.1', 'db') else 'require'
         DATABASES = {
             'default': {
                 'ENGINE': 'django.db.backends.postgresql',
                 'NAME': os.getenv('POSTGRES_DB', os.getenv('DB_NAME', 'nestora')),
                 'USER': os.getenv('POSTGRES_USER', os.getenv('DB_USER', 'postgres')),
                 'PASSWORD': os.getenv('POSTGRES_PASSWORD', os.getenv('DB_PASSWORD', '')),
-                'HOST': os.getenv('POSTGRES_HOST', os.getenv('DB_HOST', 'localhost')),
+                'HOST': _pg_host,
                 'PORT': os.getenv('POSTGRES_PORT', os.getenv('DB_PORT', '5432')),
                 'CONN_MAX_AGE': 600,
                 'CONN_HEALTH_CHECKS': False,
                 'OPTIONS': {
                     'connect_timeout': 10,
-                    'sslmode': 'require',
+                    'sslmode': _sslmode,
                     'keepalives': 1,
                     'keepalives_idle': 30,
                     'keepalives_interval': 10,

@@ -1132,3 +1132,57 @@ code {
 [data-theme="dark"] .quota-pct-val {
   color: var(--lime) !important;
 }
+
+/* Dark-Mode Discovery Controls (.view-toggle, .filter-row chips, .search-field kbd) */
+[data-theme="dark"] .view-toggle {
+  background: #162820 !important;
+  border: 1px solid #274435 !important;
+}
+
+[data-theme="dark"] .view-toggle button {
+  background: transparent !important;
+  color: #8ea89a !important;
+}
+
+[data-theme="dark"] .view-toggle button.selected {
+  background: #1e3f30 !important;
+  color: var(--lime) !important;
+  border: 1px solid #2f5e48 !important;
+}
+
+[data-theme="dark"] .filter-row {
+  color: #9cb3a8 !important;
+}
+
+[data-theme="dark"] .filter-row button:not(.clear) {
+  background: #162820 !important;
+  border: 1px solid #274435 !important;
+  color: #e6f0eb !important;
+}
+
+[data-theme="dark"] .filter-row button:not(.clear):hover {
+  border-color: var(--lime) !important;
+  color: var(--lime) !important;
+}
+
+[data-theme="dark"] .filter-row button.clear {
+  background: transparent !important;
+  border: none !important;
+  color: #86efac !important;
+}
+
+[data-theme="dark"] .filter-row button.clear:hover {
+  color: var(--lime) !important;
+}
+
+[data-theme="dark"] .search-field kbd {
+  background: #0e1c16 !important;
+  border: 1px solid #274435 !important;
+  color: #9cb3a8 !important;
+}
+
+[data-theme="dark"] .discovery-tools select {
+  background: #162820 !important;
+  border: 1px solid #274435 !important;
+  color: #e6f0eb !important;
+}
