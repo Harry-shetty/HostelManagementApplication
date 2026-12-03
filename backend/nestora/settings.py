@@ -3,6 +3,7 @@ Django settings for nestora project.
 """
 
 from pathlib import Path
+from urllib.parse import urlparse, parse_qsl
 import os
 import sys
 
@@ -82,28 +83,28 @@ USE_POSTGRES = DB_ENGINE in ('postgresql', 'postgres') or bool(DB_URL) or bool(o
 
 if USE_POSTGRES:
     if DB_URL:
-        import urllib.parse as urlparse
-        _url = urlparse.urlparse(DB_URL)
-        _pg_host = _url.hostname or 'localhost'
-        _sslmode = 'prefer' if _pg_host in ('localhost', '127.0.0.1', 'db') else 'require'
+        tmpPostgres = urlparse(DB_URL)
+        _pg_host = tmpPostgres.hostname or 'localhost'
+        _pg_options = {
+            'connect_timeout': 10,
+            'sslmode': 'prefer' if _pg_host in ('localhost', '127.0.0.1', 'db') else 'require',
+            'keepalives': 1,
+            'keepalives_idle': 30,
+            'keepalives_interval': 10,
+            'keepalives_count': 5,
+        }
+        _pg_options.update(dict(parse_qsl(tmpPostgres.query)))
         DATABASES = {
             'default': {
                 'ENGINE': 'django.db.backends.postgresql',
-                'NAME': _url.path.lstrip('/') or 'nestora',
-                'USER': _url.username or 'postgres',
-                'PASSWORD': _url.password or '',
+                'NAME': tmpPostgres.path.replace('/', '') or 'nestora',
+                'USER': tmpPostgres.username or 'postgres',
+                'PASSWORD': tmpPostgres.password or '',
                 'HOST': _pg_host,
-                'PORT': str(_url.port or '5432'),
+                'PORT': tmpPostgres.port or 5432,
                 'CONN_MAX_AGE': 600,
                 'CONN_HEALTH_CHECKS': False,
-                'OPTIONS': {
-                    'connect_timeout': 10,
-                    'sslmode': _sslmode,
-                    'keepalives': 1,
-                    'keepalives_idle': 30,
-                    'keepalives_interval': 10,
-                    'keepalives_count': 5,
-                }
+                'OPTIONS': _pg_options,
             }
         }
     else:
