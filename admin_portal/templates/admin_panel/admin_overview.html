@@ -1,0 +1,513 @@
+{% extends 'base.html' %}
+{% load housing_tags %}
+
+{% block title %}Warden Overview | Nestora Housing Governance{% endblock %}
+{% block topbar_title %}Warden Admin Dashboard{% endblock %}
+
+{% block content %}
+<style>
+    /* Scope all enhancements cleanly to Warden Overview */
+    .ov-page .stat-card small span {
+        display: inline !important;
+        margin: 0 !important;
+        font-size: inherit !important;
+        font-weight: 600 !important;
+        color: inherit !important;
+        letter-spacing: normal !important;
+        text-transform: none !important;
+    }
+    .ov-page .stat-card {
+        padding: 18px 18px;
+        border-radius: 16px;
+        background: var(--surface, #ffffff);
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .ov-page .stat-card strong {
+        font-size: 26px;
+        line-height: 1.15;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        color: var(--ink, #13221c);
+    }
+    .ov-page .stat-card span {
+        font-size: 10.5px;
+        letter-spacing: 0.07em;
+        margin-bottom: 6px;
+    }
+    .ov-page .stat-card small {
+        font-size: 12px;
+        margin-top: 5px;
+        color: var(--muted, #5c6b64);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .ov-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .ov-sync-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--muted);
+        margin-left: 8px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: var(--soft, #eef2ef);
+    }
+    .ov-sync-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #2d8a56;
+        display: inline-block;
+    }
+
+    /* Capacity Breakdown Bar */
+    .ov-cap-box {
+        margin: 16px 0 20px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: var(--bg, #f7f7f2);
+        border: 1px solid var(--line, #e3e8e4);
+    }
+    .ov-cap-track {
+        height: 10px;
+        border-radius: 999px;
+        overflow: hidden;
+        display: flex;
+        background: var(--soft, #e5ebe7);
+        gap: 2px;
+    }
+    .ov-cap-seg {
+        height: 100%;
+        transition: width 0.35s ease;
+    }
+    .ov-cap-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--muted);
+    }
+    .ov-cap-legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-variant-numeric: tabular-nums;
+    }
+    .ov-cap-legend i {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        display: inline-block;
+    }
+
+    /* Hostel Occupancy Rows */
+    .ov-page .bars {
+        gap: 10px;
+        margin-top: 8px;
+    }
+    .ov-bar-row {
+        display: grid !important;
+        grid-template-columns: 125px 1fr 44px 66px !important;
+        align-items: center;
+        gap: 12px !important;
+        padding: 7px 10px;
+        border-radius: 10px;
+        transition: background 0.15s ease;
+        cursor: pointer;
+    }
+    .ov-bar-row:hover {
+        background: var(--bg, #f7f7f2);
+    }
+    .ov-bar-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink, #13221c);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .ov-bar-track {
+        height: 8px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: var(--soft, #e7ede9);
+    }
+    .ov-bar-track i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--forest, #133126);
+        transition: width 0.35s ease;
+    }
+    .ov-bar-pct {
+        font-size: 13px;
+        font-weight: 700;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink, #13221c);
+    }
+    .ov-bar-beds {
+        font-size: 11.5px;
+        color: var(--muted);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Requires Attention Cards */
+    .ov-att-btn {
+        border-left: 3px solid transparent !important;
+        border-radius: 12px !important;
+        padding: 13px 14px !important;
+        transition: transform 0.15s ease, background 0.15s ease !important;
+    }
+    .ov-att-btn:hover {
+        transform: translateX(2px);
+    }
+    .ov-att-btn.att-warn { border-left-color: #d97706 !important; }
+    .ov-att-btn.att-info { border-left-color: #2563eb !important; }
+    .ov-att-btn.att-ok   { border-left-color: #16a34a !important; }
+
+    /* Recent Activity Timeline */
+    .ov-recent-panel {
+        grid-column: 1 / -1;
+    }
+    .ov-timeline {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 12px;
+        margin-top: 14px;
+    }
+    .ov-timeline-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--line, #e3e8e4);
+        background: var(--bg, #fafbf9);
+    }
+    .ov-timeline-item p {
+        margin: 0;
+        min-width: 0;
+    }
+    .ov-timeline-item strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink);
+        line-height: 1.35;
+        margin-bottom: 3px;
+    }
+    .ov-timeline-item small {
+        font-size: 11.5px;
+        color: var(--muted);
+    }
+
+    [data-theme="dark"] .ov-cap-box,
+    [data-theme="dark"] .ov-timeline-item,
+    [data-theme="dark"] .ov-bar-row:hover {
+        background: #15291f !important;
+        border-color: #1e352a !important;
+    }
+    [data-theme="dark"] .ov-sync-pill {
+        background: #15291f;
+        color: #9cb3a7;
+    }
+    [data-theme="dark"] .ov-page .stat-card strong,
+    [data-theme="dark"] .ov-bar-name,
+    [data-theme="dark"] .ov-bar-pct,
+    [data-theme="dark"] .ov-timeline-item strong {
+        color: #e6f0eb;
+    }
+    @media (max-width: 720px) {
+        .ov-bar-row {
+            grid-template-columns: 100px 1fr 40px !important;
+        }
+        .ov-bar-beds {
+            display: none;
+        }
+    }
+</style>
+
+<div class="page ov-page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow" id="live-date-label">{{ date_label }}</span>
+            <h1><span id="live-greeting">{{ greeting }}</span>, {{ admin_display_name }}.</h1>
+            <p>
+                Here’s today’s live housing operations overview.
+                <span class="ov-sync-pill"><i class="ov-sync-dot"></i> Synced <span id="live-sync-time">{{ updated_at }}</span></span>
+            </p>
+        </div>
+        <div class="ov-header-actions">
+            {% if workspace_role != 'dean' %}<a href="{% url 'bedmap' %}" class="btn btn-secondary">
+                {% icon 'bed' %} Bed &amp; Room Map
+            </a>{% endif %}
+            {% if workspace_role != 'dean' and workspace_role != 'hostel_admin' %}<a href="{% url 'runs' %}" class="btn btn-primary">
+                {% icon 'spark' %} Allocation runs
+            </a>{% endif %}
+        </div>
+    </div>
+
+    <!-- Admin Stats Grid (5 items) -->
+    <div class="admin-stats">
+        <div class="stat-card">
+            <div class="stat-icon">{% icon 'bed' %}</div>
+            <div>
+                <span>TOTAL BEDS</span>
+                <strong id="kpi-total-beds">{{ total_beds }}</strong>
+                <small>Across <span id="kpi-hostel-count">{{ hostel_count }}</span> active hostels</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon mint">{% icon 'users' %}</div>
+            <div>
+                <span>OCCUPIED</span>
+                <strong id="kpi-occupied-beds">{{ occupied_beds }}</strong>
+                <small><span id="kpi-occupancy-pct">{{ occupancy_pct }}</span>% occupancy</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon lime">{% icon 'check' %}</div>
+            <div>
+                <span>AVAILABLE</span>
+                <strong id="kpi-available-beds">{{ available_beds }}</strong>
+                <small><span id="kpi-accessible-count">{{ accessible_count }}</span> accessible</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">{% icon 'file' %}</div>
+            <div>
+                <span>APPLICATIONS</span>
+                <strong id="kpi-apps-count">{{ applications_count }}</strong>
+                <small>+<span id="kpi-apps-week">{{ apps_this_week }}</span> this week</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon orange">{% icon 'clock' %}</div>
+            <div>
+                <span>PENDING REVIEW</span>
+                <strong id="kpi-pending-review">{{ pending_review }}</strong>
+                <small>Requires attention</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Grid -->
+    <div class="admin-grid">
+        <!-- Occupancy Chart Panel -->
+        <section class="panel chart-panel">
+            <div class="panel-head">
+                <div>
+                    <span class="eyebrow">OCCUPANCY</span>
+                    <h2>Occupancy by hostel</h2>
+                </div>
+                <select aria-label="Cycle selection">
+                    {% for cy in cycle_years %}
+                    <option {% if cy == active_cycle_year %}selected{% endif %}>Cycle {{ cy }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Live Capacity Breakdown -->
+            <div class="ov-cap-box">
+                <div class="ov-cap-track" id="ov-capacity-track" aria-label="Campus bed capacity breakdown">
+                    <div class="ov-cap-seg" id="cap-seg-occupied" style="background: #133126; width: {{ occupancy_pct }}%;" title="Occupied"></div>
+                    <div class="ov-cap-seg" id="cap-seg-available" style="background: #40916c; width: 0%;" title="Available"></div>
+                    <div class="ov-cap-seg" id="cap-seg-reserved" style="background: #d97706; width: 0%;" title="Reserved / Conflicts"></div>
+                </div>
+                <div class="ov-cap-legend">
+                    <span><i style="background: #133126;"></i> Occupied (<b id="leg-occupied">{{ occupied_beds }}</b>)</span>
+                    <span><i style="background: #40916c;"></i> Available (<b id="leg-available">{{ available_beds }}</b>)</span>
+                    <span><i style="background: #d97706;"></i> Reserved (<b id="leg-reserved">{{ inventory_conflicts }}</b>)</span>
+                </div>
+            </div>
+
+            <div class="bars" id="live-hostel-bars">
+                {% for hostel in hostels %}
+                <div class="ov-bar-row" {% if workspace_role != 'dean' %}onclick="window.location.href='{% url 'bedmap' %}?hostel={{ hostel.slug|urlencode }}'"{% endif %}>
+                    <span class="ov-bar-name">{{ hostel.name }}</span>
+                    <div class="ov-bar-track"><i style="width: {{ hostel.occupancy_percent }}%;"></i></div>
+                    <b class="ov-bar-pct">{{ hostel.occupancy_percent }}%</b>
+                    <small class="ov-bar-beds">{{ hostel.occupied_beds }}/{{ hostel.total_beds }}</small>
+                </div>
+                {% empty %}
+                <p style="color: var(--muted); font-size: 13px;">No active hostels configured yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Requires Attention Panel -->
+        {% if workspace_role != 'dean' %}<section class="panel action-panel">
+            <div class="panel-head">
+                <div>
+                    <span class="eyebrow">ACTION QUEUE</span>
+                    <h2>Requires attention</h2>
+                </div>
+                <span class="tag tag-danger" id="kpi-attention-total">{{ attention_total }} items</span>
+            </div>
+            {% if workspace_role != 'hostel_admin' %}<button type="button" class="ov-att-btn att-warn" onclick="window.location.href='{% url 'draft' %}'">
+                <span class="action-icon warning">{% icon 'clipboard' %}</span>
+                <p>
+                    <strong>{% if draft_run_id %}Draft run ready for review{% else %}No open draft run{% endif %}</strong>
+                    <small id="kpi-draft-summary">
+                        {% if draft_run_id %}Run {{ draft_run_id }} · {{ draft_exceptions }} exceptions{% else %}Start a new allocation run to generate a draft{% endif %}
+                    </small>
+                </p>
+                {% icon 'chevron' %}
+            </button>
+            {% endif %}{% if workspace_role != 'warden' %}<button type="button" class="ov-att-btn att-info" onclick="window.location.href='{% url 'admin-applications' %}'">
+                <span class="action-icon blue">{% icon 'file' %}</span>
+                <p>
+                    <strong><span id="kpi-att-pending">{{ pending_review }}</span> applications need review</strong>
+                    <small><span id="kpi-att-missing-docs">{{ missing_docs_count }}</span> missing / unverified documentation</small>
+                </p>
+                {% icon 'chevron' %}
+            </button>
+            {% endif %}<button type="button" class="ov-att-btn att-ok" onclick="window.location.href='{% url 'bedmap' %}'">
+                <span class="action-icon green">{% icon 'bed' %}</span>
+                <p>
+                    <strong><span id="kpi-att-conflicts">{{ inventory_conflicts }}</span> inventory conflicts</strong>
+                    <small>Reserved or maintenance beds need attention</small>
+                </p>
+                {% icon 'chevron' %}
+            </button>
+        </section>{% endif %}
+
+        <!-- Recent Activity Audit Log Panel -->
+        {% if workspace_role == 'chief_warden' or workspace_role == 'sys_admin' or workspace_role == 'admin' %}<section class="panel recent ov-recent-panel">
+            <div class="panel-head">
+                <div>
+                    <span class="eyebrow">GOVERNANCE TRAIL</span>
+                    <h2>Recent activity</h2>
+                </div>
+                <a href="{% url 'audit' %}" class="text-link">View audit log &rarr;</a>
+            </div>
+            <div class="ov-timeline" id="live-recent-logs">
+                {% for log in recent_logs %}
+                <div class="ov-timeline-item">
+                    <span class="activity-dot dot-{{ forloop.counter0 }}"></span>
+                    <p>
+                        <strong>{{ log.action }}</strong>
+                        <small>{{ log.actor }} &middot; {{ log.timestamp|timesince }} ago</small>
+                    </p>
+                </div>
+                {% empty %}
+                <p style="color: var(--muted); font-size: 13px; margin: 12px 0;">No recent activity recorded yet.</p>
+                {% endfor %}
+            </div>
+        </section>{% endif %}
+    </div>
+</div>
+
+<script>
+(function() {
+    function updateCapacityBar(total, occupied, available, reserved) {
+        const t = Math.max(1, parseInt(total || 0, 10));
+        const occPct = ((parseInt(occupied || 0, 10) / t) * 100).toFixed(1);
+        const availPct = ((parseInt(available || 0, 10) / t) * 100).toFixed(1);
+        const resPct = ((parseInt(reserved || 0, 10) / t) * 100).toFixed(1);
+
+        const segOcc = document.getElementById('cap-seg-occupied');
+        const segAvail = document.getElementById('cap-seg-available');
+        const segRes = document.getElementById('cap-seg-reserved');
+        if (segOcc) segOcc.style.width = occPct + '%';
+        if (segAvail) segAvail.style.width = availPct + '%';
+        if (segRes) segRes.style.width = resPct + '%';
+    }
+
+    updateCapacityBar({{ total_beds }}, {{ occupied_beds }}, {{ available_beds }}, {{ inventory_conflicts }});
+
+    function escapeText(value) {
+        const node = document.createElement('span');
+        node.textContent = value;
+        return node.innerHTML;
+    }
+
+    async function refreshAdminOverviewLive() {
+        try {
+            const resp = await fetch("{% url 'api-admin-overview-live' %}", {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!resp.ok) return;
+            const payload = await resp.json();
+            if (!payload || payload.status !== 'success' || !payload.data) return;
+            const d = payload.data;
+
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+
+            setText('live-date-label', d.date_label);
+            setText('live-greeting', d.greeting);
+            setText('live-sync-time', d.updated_at);
+            setText('kpi-total-beds', d.total_beds);
+            setText('kpi-hostel-count', d.hostel_count);
+            setText('kpi-occupied-beds', d.occupied_beds);
+            setText('kpi-occupancy-pct', d.occupancy_pct);
+            setText('kpi-available-beds', d.available_beds);
+            setText('kpi-accessible-count', d.accessible_count);
+            setText('kpi-apps-count', d.applications_count);
+            setText('kpi-apps-week', d.apps_this_week);
+            setText('kpi-pending-review', d.pending_review);
+            setText('kpi-attention-total', d.attention_total + ' items');
+            setText('kpi-att-pending', d.pending_review);
+            setText('kpi-att-missing-docs', d.missing_docs_count);
+            setText('kpi-att-conflicts', d.inventory_conflicts);
+            setText('leg-occupied', d.occupied_beds);
+            setText('leg-available', d.available_beds);
+            setText('leg-reserved', d.inventory_conflicts);
+            updateCapacityBar(d.total_beds, d.occupied_beds, d.available_beds, d.inventory_conflicts);
+
+            setText(
+                'kpi-draft-summary',
+                d.draft_run_id
+                    ? ('Run ' + d.draft_run_id + ' · ' + d.draft_exceptions + ' exceptions')
+                    : 'Start a new allocation run to generate a draft'
+            );
+
+            const barsEl = document.getElementById('live-hostel-bars');
+            if (barsEl && Array.isArray(d.hostels)) {
+                barsEl.innerHTML = d.hostels.map(h =>
+                    '<div class="ov-bar-row">' +
+                    '<span class="ov-bar-name">' + escapeText(h.name) + '</span>' +
+                    '<div class="ov-bar-track"><i style="width: ' + h.occupancy_percent + '%;"></i></div>' +
+                    '<b class="ov-bar-pct">' + h.occupancy_percent + '%</b>' +
+                    '<small class="ov-bar-beds">' + (h.occupied_beds || 0) + '/' + (h.total_beds || 0) + '</small>' +
+                    '</div>'
+                ).join('') || '<p style="color: var(--muted); font-size: 13px;">No active hostels configured yet.</p>';
+            }
+
+            const logsEl = document.getElementById('live-recent-logs');
+            if (logsEl && Array.isArray(d.recent_logs_serialized)) {
+                logsEl.innerHTML = d.recent_logs_serialized.map((log, idx) =>
+                    '<div class="ov-timeline-item"><span class="activity-dot dot-' + idx + '"></span><p><strong>' + escapeText(log.action) + '</strong><small>' + escapeText(log.actor) + ' · ' + log.time_ago + '</small></p></div>'
+                ).join('') || '<p style="color: var(--muted); font-size: 13px; margin: 12px 0;">No recent activity recorded yet.</p>';
+            }
+        } catch (err) {
+            // Silently ignore transient network issues
+        }
+    }
+
+    // Socket.IO event-driven updates with a gentle 60s fallback
+    setInterval(refreshAdminOverviewLive, 60000);
+    window.addEventListener('load', function() {
+        if (window.nestoraSocket) {
+            ['bed_updated', 'new_activity', 'allocations_published'].forEach(function(evt) {
+                window.nestoraSocket.on(evt, refreshAdminOverviewLive);
+            });
+        }
+    });
+})();
+</script>
+{% endblock %}

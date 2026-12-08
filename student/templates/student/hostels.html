@@ -1,0 +1,590 @@
+{% extends 'base.html' %}
+{% load housing_tags %}
+
+{% block title %}Find a Hostel | Nestora{% endblock %}
+{% block topbar_title %}Hostel Discovery{% endblock %}
+
+{% block content %}
+
+
+<div class="page">
+    <!-- Welcome section -->
+    <section class="welcome">
+        <div>
+            <span class="tag tag-success">{{ cycle_status_text }}</span>
+            <h1>Student housing</h1>
+        </div>
+        {% if application_deadline %}<div class="deadline">
+            <span>{% icon 'clock' %}</span>
+            <div>
+                <small>APPLICATION DEADLINE</small>
+                <strong>{{ application_deadline|date:"j M Y, H:i" }}</strong>
+            </div>
+        </div>{% endif %}
+    </section>
+
+    <!-- Progress Card -->
+    <section class="progress-card">
+        <div class="section-head">
+            <div>
+                <span class="eyebrow">YOUR APPLICATION</span>
+                <h2>Application progress</h2>
+            </div>
+            <strong>{% if is_submitted %}100% complete{% elif application %}{{ application.progress_percentage }}% complete{% else %}0% complete{% endif %}</strong>
+        </div>
+        <div class="step-track">
+            <div class="step {% if is_submitted %}done{% elif application and application.current_step > 1 %}done{% elif application %}current{% else %}current{% endif %}">
+                <span>{% if is_submitted or application and application.current_step > 1 %}{% icon 'check' 15 %}{% else %}1{% endif %}</span><b>Profile</b>
+            </div>
+            <div class="step {% if is_submitted %}done{% elif application and application.current_step > 2 %}done{% elif application and application.current_step == 2 %}current{% endif %}">
+                <span>{% if is_submitted or application and application.current_step > 2 %}{% icon 'check' 15 %}{% else %}2{% endif %}</span><b>Preferences</b>
+            </div>
+            <div class="step {% if is_submitted %}done{% elif application and application.current_step > 3 %}done{% elif application and application.current_step == 3 %}current{% endif %}">
+                <span>{% if is_submitted or application and application.current_step > 3 %}{% icon 'check' 15 %}{% else %}3{% endif %}</span><b>Review</b>
+            </div>
+            <div class="step {% if is_submitted %}done{% elif application and application.current_step == 4 %}current{% endif %}">
+                <span>{% if is_submitted %}{% icon 'check' 15 %}{% else %}4{% endif %}</span><b>Submitted</b>
+            </div>
+            <div class="step {% if application.status == 'allocated' %}done{% endif %}">
+                <span>{% if application.status == 'allocated' %}{% icon 'check' 15 %}{% else %}5{% endif %}</span><b>Allocated</b>
+            </div>
+        </div>
+        <div class="progress-action">
+            {% if is_submitted %}
+            <p>
+                <strong>Application submitted ({{ application.application_id }})</strong>
+            </p>
+            <a href="{% url 'status' %}" class="btn btn-primary btn-lime" style="color: #0c1a14; background: var(--lime);">
+                Track allocation status {% icon 'arrow' 17 %}
+            </a>
+            {% else %}
+            <p>
+                <strong>Next: {% if application %}Review your application{% else %}Start your application{% endif %}</strong><br>
+                <span>{% if application %}Check your details before submitting.{% else %}Rank your hostel and room preferences.{% endif %}</span>
+            </p>
+            <a href="{% url 'application' %}" class="btn btn-primary btn-lime" style="color: #0c1a14; background: var(--lime);">
+                {% if application %}Continue application{% else %}Start application{% endif %} {% icon 'arrow' 17 %}
+            </a>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Stats Grid -->
+    <section class="stats-grid" style="margin-bottom: 32px;">
+        <div class="stat-card">
+            <div class="stat-icon lime">{% icon 'file' %}</div>
+            <div>
+                <span>APPLICATION STATUS</span>
+                <strong>{% if is_submitted %}{{ application.get_status_display|default:'Submitted' }}{% elif application %}In progress{% else %}Not submitted{% endif %}</strong>
+                <small>{% if is_submitted and application.submitted_at %}Submitted {{ application.submitted_at|date:"d M, H:i" }}{% elif application %}Last saved recently{% else %}No active application{% endif %}</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">{% icon 'building' %}</div>
+            <div>
+                <span>TOP PREFERENCE</span>
+                <strong>{{ top_preference|default:'None selected' }}</strong>
+                <small>{{ top_preference_room|default:'Not selected' }}</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">{% icon 'bed' %}</div>
+            <div>
+                <span>ROOM PREFERENCE</span>
+                <strong>{% if application %}{{ application.room_type_preference|default:'Single room' }}{% else %}None selected{% endif %}</strong>
+                <small>{{ preferences_count|default:0 }} hostels ranked</small>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon mint">{% icon 'check' %}</div>
+            <div>
+                <span>PROFILE</span>
+                <strong>{{ student.eligibility_status|default:'Complete' }}</strong>
+                <small>Eligibility status</small>
+            </div>
+        </div>
+    </section>
+
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">FIND YOUR SPACE</span>
+            <h1>Hostel discovery</h1>
+            <p>Compare residences, room types, and amenities across campus.</p>
+        </div>
+        <span class="tag tag-success" id="total-beds-badge">{{ total_available }} beds available</span>
+    </div>
+
+    <!-- Discovery Tools -->
+    <div class="discovery-tools" style="position: relative;">
+        <form method="GET" action="{% url 'hostels' %}" style="flex: 1; display: flex;" onsubmit="event.preventDefault(); applyAllFilters();">
+            <label class="search-field" style="width: 100%;">
+                {% icon 'search' %}
+                <input type="text" name="q" value="{{ search_query }}" id="hostel-search-input" placeholder="Search by hostel, location, or room type" oninput="applyAllFilters()">
+                <kbd>⌘ K</kbd>
+            </label>
+        </form>
+        <div style="position: relative;">
+            <button class="btn btn-secondary" type="button" id="filters-toggle-btn" onclick="toggleFilterPopover(event)">
+                {% icon 'filter' %} Filters <span class="count" id="filters-count-badge" style="display: none;">0</span>
+            </button>
+
+            <!-- Filter Popover -->
+            <div id="filter-popover" style="display: none; position: absolute; right: 0; top: calc(100% + 10px); width: 340px; max-width: 92vw; background: var(--surface, #ffffff); border: 1px solid var(--line, #e2e8e4); border-radius: 18px; box-shadow: 0 20px 50px rgba(11, 29, 23, 0.14); padding: 20px; z-index: 200;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                    <strong style="font-size: 14px; color: var(--forest, #133126);">Filter hostels</strong>
+                    <button type="button" onclick="clearAllFilters()" style="background: none; border: none; color: var(--muted, #5d6e67); font-size: 12px; cursor: pointer; text-decoration: underline;">Reset all</button>
+                </div>
+
+                <!-- Max Price -->
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted, #5d6e67); margin-bottom: 8px;">Max semester fee</label>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px;" id="price-filter-group">
+                        <button type="button" class="filter-chip-opt selected" data-max-price="" onclick="setPriceFilter(this, null)">Any</button>
+                        <button type="button" class="filter-chip-opt" data-max-price="20000" onclick="setPriceFilter(this, 20000)">Up to ₹20,000</button>
+                        <button type="button" class="filter-chip-opt" data-max-price="25000" onclick="setPriceFilter(this, 25000)">Up to ₹25,000</button>
+                        <button type="button" class="filter-chip-opt" data-max-price="30000" onclick="setPriceFilter(this, 30000)">Up to ₹30,000</button>
+                    </div>
+                </div>
+
+                <!-- Room Type -->
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted, #5d6e67); margin-bottom: 8px;">Room type</label>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px;" id="room-filter-group">
+                        <button type="button" class="filter-chip-opt selected" data-room="" onclick="setRoomFilter(this, '')">All</button>
+                        <button type="button" class="filter-chip-opt" data-room="single" onclick="setRoomFilter(this, 'single')">Single</button>
+                        <button type="button" class="filter-chip-opt" data-room="twin" onclick="setRoomFilter(this, 'twin')">Twin</button>
+                        <button type="button" class="filter-chip-opt" data-room="triple" onclick="setRoomFilter(this, 'triple')">Triple</button>
+                        <button type="button" class="filter-chip-opt" data-room="ensuite" onclick="setRoomFilter(this, 'ensuite')">Ensuite</button>
+                    </div>
+                </div>
+
+                <!-- Amenities -->
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted, #5d6e67); margin-bottom: 8px;">Amenities</label>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px;" id="amenity-filter-group"></div>
+                </div>
+
+                <!-- Availability -->
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--forest, #133126); cursor: pointer; margin-bottom: 16px;">
+                    <input type="checkbox" id="available-only-checkbox" onchange="toggleAvailableOnly(this.checked)">
+                    Only show hostels with available beds
+                </label>
+
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button type="button" class="btn btn-primary" style="padding: 8px 16px; font-size: 13px;" onclick="closeFilterPopover()">Done</button>
+                </div>
+            </div>
+        </div>
+
+        <select aria-label="Sort hostels" id="hostel-sort-select" onchange="sortHostels(this.value)">
+            <option value="recommended">Recommended</option>
+            <option value="price-asc">Price: low to high</option>
+            <option value="beds-desc">Most availability</option>
+        </select>
+        <div class="view-toggle">
+            <button class="selected" type="button" id="grid-view-btn" aria-label="Grid view" onclick="setViewMode('grid')">{% icon 'grid' %}</button>
+            <button type="button" id="list-view-btn" aria-label="List view" onclick="setViewMode('list')">{% icon 'list' %}</button>
+        </div>
+    </div>
+
+    <style>
+        .filter-chip-opt {
+            padding: 5px 11px;
+            border-radius: 999px;
+            border: 1px solid var(--line, #dce3de);
+            background: var(--bg, #f7f7f2);
+            color: var(--forest, #133126);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .filter-chip-opt:hover {
+            border-color: var(--forest, #133126);
+        }
+        .filter-chip-opt.selected {
+            background: var(--forest, #133126);
+            color: #ffffff;
+            border-color: var(--forest, #133126);
+        }
+        #hostels-grid.list-view {
+            grid-template-columns: 1fr;
+        }
+        #hostels-grid.list-view .discover-card {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+        }
+        #hostels-grid.list-view .discover-image {
+            height: 100%;
+            min-height: 200px;
+        }
+        @media (max-width: 720px) {
+            #hostels-grid.list-view .discover-card {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+
+    <!-- Active Filter Row -->
+    <div class="filter-row" id="active-filter-row" style="display: none;">
+        <span>Active filters:</span>
+        <div id="active-filter-pills" style="display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center;"></div>
+        <button class="clear" type="button" onclick="clearAllFilters()">Clear all</button>
+    </div>
+
+    <!-- Discovery Grid -->
+    <div class="discovery-grid" id="hostels-grid">
+        {% for hostel in hostels %}
+        <article class="discover-card"
+            data-name="{{ hostel.name|lower }}"
+            data-location="{{ hostel.location|lower }}"
+            data-tags="{{ hostel.tags|join:'|'|lower }}"
+            data-tags-raw="{{ hostel.tags|join:'|' }}"
+            data-rooms="{{ hostel.room_summary|lower }}"
+            data-price="{{ hostel.price_per_semester }}"
+            data-beds="{{ hostel.beds_available }}"
+            data-order="{{ forloop.counter0 }}">
+            <div class="discover-image">
+                <img src="{{ hostel.image_url }}" alt="{{ hostel.name }} exterior" loading="lazy" decoding="async">
+                <span class="tag tag-success">{{ hostel.beds_available }} beds available</span>
+            </div>
+            <div class="discover-copy">
+                <div class="discover-title">
+                    <div>
+                        <h2>{{ hostel.name }}</h2>
+                        <p>{% icon 'pin' 15 %} {{ hostel.location }}</p>
+                    </div>
+                    <button class="heart" aria-label="Save {{ hostel.name }}" onclick="toggleHeart(this)">♡</button>
+                </div>
+                <div class="chips">
+                    {% for tag in hostel.tags %}
+                        <span>{{ tag }}</span>
+                    {% endfor %}
+                </div>
+                <p class="room-line">{% icon 'bed' %} {{ hostel.room_summary }}</p>
+                <div class="discover-foot">
+                    <p>
+                        From <strong>{{ hostel.formatted_price }}</strong><small> per semester</small>
+                    </p>
+                    <div>
+                        <button class="btn btn-secondary add-pref-btn" type="button" onclick="togglePreference(this, '{{ hostel.name }}')">
+                            Add preference
+                        </button>
+                        <a href="{% url 'hostel-rooms' hostel.slug %}" class="btn btn-primary">
+                            View rooms {% icon 'arrow' 15 %}
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="empty-state" style="grid-column: 1 / -1;">
+            <span>{% icon 'search' 30 %}</span>
+            <h2>No hostels found</h2>
+            <p>Try searching for a different name or location.</p>
+            <a href="{% url 'hostels' %}" class="btn btn-secondary">Clear filters</a>
+        </div>
+        {% endfor %}
+        <div class="empty-state" id="dynamic-empty-state" style="grid-column: 1 / -1; display: none;">
+            <span>{% icon 'search' 30 %}</span>
+            <h2>No hostels match your filters</h2>
+            <p>Try adjusting your search query or clearing active filters.</p>
+            <button type="button" class="btn btn-secondary" onclick="clearAllFilters()">Clear all filters</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function toggleHeart(btn) {
+        if (btn.classList.contains('saved')) {
+            btn.classList.remove('saved');
+            btn.textContent = '♡';
+        } else {
+            btn.classList.add('saved');
+            btn.textContent = '♥';
+        }
+    }
+
+    function togglePreference(btn, name) {
+        if (btn.classList.contains('btn-primary')) {
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-secondary');
+            btn.textContent = 'Add preference';
+        } else {
+            btn.classList.remove('btn-secondary');
+            btn.classList.add('btn-primary');
+            btn.textContent = 'Added';
+        }
+    }
+
+    const filterState = {
+        maxPrice: null,
+        roomType: '',
+        amenities: new Set(),
+        availableOnly: false,
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const amenityMap = new Map();
+        document.querySelectorAll('#hostels-grid .discover-card').forEach(card => {
+            const raw = (card.dataset.tagsRaw || '').split('|').filter(Boolean);
+            raw.forEach(tag => {
+                const key = tag.toLowerCase();
+                if (!amenityMap.has(key)) amenityMap.set(key, tag);
+            });
+        });
+
+        const amenityContainer = document.getElementById('amenity-filter-group');
+        if (amenityContainer) {
+            Array.from(amenityMap.entries()).sort((a, b) => a[1].localeCompare(b[1])).forEach(([key, label]) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'filter-chip-opt';
+                btn.dataset.amenity = key;
+                btn.textContent = label;
+                btn.onclick = () => toggleAmenityFilter(btn, key);
+                amenityContainer.appendChild(btn);
+            });
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                const input = document.getElementById('hostel-search-input');
+                if (input) input.focus();
+            } else if (e.key === 'Escape') {
+                closeFilterPopover();
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            const popover = document.getElementById('filter-popover');
+            const toggleBtn = document.getElementById('filters-toggle-btn');
+            if (popover && popover.style.display === 'block') {
+                if (!popover.contains(e.target) && !toggleBtn.contains(e.target)) {
+                    popover.style.display = 'none';
+                }
+            }
+        });
+
+        applyAllFilters();
+    });
+
+    function toggleFilterPopover(e) {
+        if (e) e.stopPropagation();
+        const popover = document.getElementById('filter-popover');
+        if (!popover) return;
+        popover.style.display = popover.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function closeFilterPopover() {
+        const popover = document.getElementById('filter-popover');
+        if (popover) popover.style.display = 'none';
+    }
+
+    function setPriceFilter(btn, maxPrice) {
+        filterState.maxPrice = maxPrice;
+        document.querySelectorAll('#price-filter-group .filter-chip-opt').forEach(b => b.classList.remove('selected'));
+        if (btn) btn.classList.add('selected');
+        applyAllFilters();
+    }
+
+    function setRoomFilter(btn, roomType) {
+        filterState.roomType = roomType;
+        document.querySelectorAll('#room-filter-group .filter-chip-opt').forEach(b => b.classList.remove('selected'));
+        if (btn) btn.classList.add('selected');
+        applyAllFilters();
+    }
+
+    function toggleAmenityFilter(btn, amenityKey) {
+        if (filterState.amenities.has(amenityKey)) {
+            filterState.amenities.delete(amenityKey);
+            btn.classList.remove('selected');
+        } else {
+            filterState.amenities.add(amenityKey);
+            btn.classList.add('selected');
+        }
+        applyAllFilters();
+    }
+
+    function toggleAvailableOnly(checked) {
+        filterState.availableOnly = checked;
+        applyAllFilters();
+    }
+
+    function applyAllFilters() {
+        const input = document.getElementById('hostel-search-input');
+        const query = (input ? input.value : '').toLowerCase().trim();
+        const cards = document.querySelectorAll('#hostels-grid .discover-card');
+
+        let visibleCount = 0;
+        let visibleBeds = 0;
+
+        cards.forEach(card => {
+            const name = card.dataset.name || '';
+            const location = card.dataset.location || '';
+            const tags = (card.dataset.tags || '').split('|').filter(Boolean);
+            const rooms = card.dataset.rooms || '';
+            const price = parseInt(card.dataset.price || '0', 10);
+            const beds = parseInt(card.dataset.beds || '0', 10);
+
+            const matchesQuery = !query || name.includes(query) || location.includes(query) || rooms.includes(query) || tags.some(t => t.includes(query));
+            const matchesPrice = filterState.maxPrice === null || price <= filterState.maxPrice;
+            const matchesRoom = !filterState.roomType || rooms.includes(filterState.roomType);
+            const matchesAmenities = Array.from(filterState.amenities).every(a => tags.includes(a));
+            const matchesAvailable = !filterState.availableOnly || beds > 0;
+
+            if (matchesQuery && matchesPrice && matchesRoom && matchesAmenities && matchesAvailable) {
+                card.style.display = '';
+                visibleCount++;
+                visibleBeds += beds;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        const bedsBadge = document.getElementById('total-beds-badge');
+        if (bedsBadge) {
+            bedsBadge.textContent = `${visibleBeds} beds available`;
+        }
+
+        const emptyState = document.getElementById('dynamic-empty-state');
+        if (emptyState) {
+            emptyState.style.display = (cards.length > 0 && visibleCount === 0) ? 'block' : 'none';
+        }
+
+        renderActiveFilterPills(query);
+    }
+
+    function renderActiveFilterPills(query) {
+        const row = document.getElementById('active-filter-row');
+        const pillsContainer = document.getElementById('active-filter-pills');
+        const countBadge = document.getElementById('filters-count-badge');
+        if (!row || !pillsContainer) return;
+
+        pillsContainer.innerHTML = '';
+        let filterCount = 0;
+
+        if (filterState.maxPrice !== null) {
+            filterCount++;
+            pillsContainer.appendChild(createFilterPill(`Up to ₹${filterState.maxPrice.toLocaleString('en-IN')} ×`, () => {
+                const anyBtn = document.querySelector('#price-filter-group .filter-chip-opt[data-max-price=""]');
+                setPriceFilter(anyBtn, null);
+            }));
+        }
+
+        if (filterState.roomType) {
+            filterCount++;
+            const label = filterState.roomType.charAt(0).toUpperCase() + filterState.roomType.slice(1) + ' rooms';
+            pillsContainer.appendChild(createFilterPill(`${label} ×`, () => {
+                const allBtn = document.querySelector('#room-filter-group .filter-chip-opt[data-room=""]');
+                setRoomFilter(allBtn, '');
+            }));
+        }
+
+        filterState.amenities.forEach(key => {
+            filterCount++;
+            const btn = document.querySelector(`#amenity-filter-group .filter-chip-opt[data-amenity="${CSS.escape(key)}"]`);
+            const label = btn ? btn.textContent : key;
+            pillsContainer.appendChild(createFilterPill(`${label} ×`, () => {
+                if (btn) toggleAmenityFilter(btn, key);
+            }));
+        });
+
+        if (filterState.availableOnly) {
+            filterCount++;
+            pillsContainer.appendChild(createFilterPill('Available beds only ×', () => {
+                const cb = document.getElementById('available-only-checkbox');
+                if (cb) cb.checked = false;
+                toggleAvailableOnly(false);
+            }));
+        }
+
+        if (query) {
+            pillsContainer.appendChild(createFilterPill(`Search: "${query}" ×`, () => {
+                const input = document.getElementById('hostel-search-input');
+                if (input) input.value = '';
+                applyAllFilters();
+            }));
+        }
+
+        if (countBadge) {
+            countBadge.textContent = String(filterCount);
+            countBadge.style.display = filterCount > 0 ? 'inline-grid' : 'none';
+        }
+
+        row.style.display = pillsContainer.children.length > 0 ? 'flex' : 'none';
+    }
+
+    function createFilterPill(text, onRemove) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = text;
+        btn.onclick = onRemove;
+        return btn;
+    }
+
+    function sortHostels(criteria) {
+        const grid = document.getElementById('hostels-grid');
+        const cards = Array.from(grid.querySelectorAll('.discover-card'));
+        if (criteria === 'price-asc') {
+            cards.sort((a, b) => parseInt(a.dataset.price, 10) - parseInt(b.dataset.price, 10));
+        } else if (criteria === 'beds-desc') {
+            cards.sort((a, b) => parseInt(b.dataset.beds, 10) - parseInt(a.dataset.beds, 10));
+        } else {
+            cards.sort((a, b) => parseInt(a.dataset.order, 10) - parseInt(b.dataset.order, 10));
+        }
+        const emptyState = document.getElementById('dynamic-empty-state');
+        cards.forEach(card => {
+            if (emptyState) {
+                grid.insertBefore(card, emptyState);
+            } else {
+                grid.appendChild(card);
+            }
+        });
+    }
+
+    function setViewMode(mode) {
+        const grid = document.getElementById('hostels-grid');
+        const gridBtn = document.getElementById('grid-view-btn');
+        const listBtn = document.getElementById('list-view-btn');
+        if (!grid) return;
+
+        if (mode === 'list') {
+            grid.classList.add('list-view');
+            if (listBtn) listBtn.classList.add('selected');
+            if (gridBtn) gridBtn.classList.remove('selected');
+        } else {
+            grid.classList.remove('list-view');
+            if (gridBtn) gridBtn.classList.add('selected');
+            if (listBtn) listBtn.classList.remove('selected');
+        }
+    }
+
+    function clearAllFilters() {
+        filterState.maxPrice = null;
+        filterState.roomType = '';
+        filterState.amenities.clear();
+        filterState.availableOnly = false;
+
+        document.querySelectorAll('#price-filter-group .filter-chip-opt').forEach(b => {
+            b.classList.toggle('selected', b.dataset.maxPrice === '');
+        });
+        document.querySelectorAll('#room-filter-group .filter-chip-opt').forEach(b => {
+            b.classList.toggle('selected', b.dataset.room === '');
+        });
+        document.querySelectorAll('#amenity-filter-group .filter-chip-opt').forEach(b => {
+            b.classList.remove('selected');
+        });
+        const cb = document.getElementById('available-only-checkbox');
+        if (cb) cb.checked = false;
+
+        const input = document.getElementById('hostel-search-input');
+        if (input) input.value = '';
+
+        applyAllFilters();
+    }
+</script>
+{% endblock %}

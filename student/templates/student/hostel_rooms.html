@@ -1,0 +1,318 @@
+{% extends 'base.html' %}
+{% load housing_tags %}
+
+{% block title %}Interactive Bed Map · {{ hostel.name }} | Nestora{% endblock %}
+{% block topbar_title %}Interactive Bed Map · {{ hostel.name }}{% endblock %}
+
+{% block content %}
+<style>
+    .floor-map-viewport { width: 100%; overflow: auto; }
+    .floor-map-sizer { width: 100%; }
+    .floor-map-canvas { width: 100%; min-width: 680px; transform-origin: top left; box-sizing: border-box; }
+    .room-btn i.available,
+    .room-btn i.accessible {
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .room-btn i.available:hover,
+    .room-btn i.accessible:hover {
+        transform: scale(1.1);
+        box-shadow: 0 0 0 2px var(--forest, #133126);
+    }
+    .room-btn i.bed-selected {
+        box-shadow: 0 0 0 2.5px var(--forest, #133126) !important;
+        transform: scale(1.1);
+        font-weight: 800;
+    }
+    .bed-person.is-selectable {
+        cursor: pointer;
+        border: 1.5px solid transparent;
+        border-radius: 12px;
+        padding: 8px 10px;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .bed-person.is-selectable:hover {
+        border-color: var(--line, #cbd5cf);
+        background: var(--bg, #f7f7f2);
+    }
+    .bed-person.bed-person-selected {
+        border-color: var(--forest, #133126) !important;
+        background: #eef6f1 !important;
+    }
+    [data-theme="dark"] .bed-person.bed-person-selected {
+        background: #173024 !important;
+        border-color: var(--lime, #c8f169) !important;
+    }
+</style>
+<div class="page bed-page">
+    <div class="page-heading compact">
+        <div>
+            <span class="eyebrow">INVENTORY · {{ hostel.name|upper }}</span>
+            <h1>Interactive bed map</h1>
+            <p>Explore live room and bed availability across {{ hostel.name }} ({{ hostel.location }}).</p>
+        </div>
+        <div class="heading-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <select id="hostel-select" aria-label="Select hostel" onchange="window.location.href='/hostels/' + encodeURIComponent(this.value) + '/rooms/'">
+                {% for h in all_hostels %}
+                <option value="{{ h.slug }}" {% if h.id == hostel.id %}selected{% endif %}>{{ h.name }} · {{ h.room_summary|default:'Hostel' }}</option>
+                {% endfor %}
+            </select>
+            <select id="floor-select" aria-label="Select floor" onchange="changeFloor(this.value)">
+                {% for fl in available_floors %}
+                <option value="{{ fl }}" {% if fl == floor %}selected{% endif %}>{{ fl }}</option>
+                {% endfor %}
+            </select>
+            <a href="{% url 'hostels' %}" class="btn btn-secondary">
+                &larr; All hostels
+            </a>
+        </div>
+    </div>
+
+    <!-- Bed Summary Indicators -->
+    <div class="bed-summary">
+        <span><i class="available"></i> Available <b id="summary-available-count">{{ available_count }}</b></span>
+        <span><i class="occupied"></i> Occupied <b id="summary-occupied-count">{{ occupied_count }}</b></span>
+        <span><i class="reserved"></i> Reserved <b id="summary-reserved-count">{{ reserved_count }}</b></span>
+        <span><i class="accessible"></i> Accessible <b id="summary-accessible-count">{{ accessible_count }}</b></span>
+        <small><span id="summary-total-beds">{{ total_beds }}</span> beds · <span id="summary-floor-label">{{ floor }}</span></small>
+    </div>
+
+    <!-- Map Layout -->
+    <div class="map-layout">
+        <!-- Floor Panel -->
+        <section class="floor-panel">
+            <div class="floor-header">
+                <div>
+                    <h2>{{ hostel.name }} · <span id="floor-title">{{ floor }}</span></h2>
+                    <p>{{ hostel.location }}</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <div class="floor-zoom-bar" aria-label="Floor plan zoom controls">
+                        <button type="button" onclick="bedmapZoom(-0.15)" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                        <button type="button" class="zoom-pct" id="student-zoom-pct" onclick="bedmapZoomReset()" title="Reset to 100%">100%</button>
+                        <button type="button" onclick="bedmapZoom(0.15)" title="Zoom in" aria-label="Zoom in">+</button>
+                        <button type="button" onclick="bedmapZoomFit()" title="Fit floor plan to screen">Fit</button>
+                    </div>
+                    <span>Updated live · Live Sync</span>
+                </div>
+            </div>
+
+            <div class="floor-map-viewport" id="student-floor-viewport">
+                <div class="floor-map-sizer" id="student-floor-sizer">
+                    <div class="floor-map floor-map-canvas" id="student-floor-canvas">
+                        <div class="corridor-label">NORTH CORRIDOR</div>
+                        <div class="room-grid" id="rooms-grid">
+                            {% for room in all_rooms %}
+                            <button type="button"
+                                    class="room-btn {% if initial_room and room.room_number == initial_room.room_number %}selected{% endif %}"
+                                    data-room="{{ room.room_number }}"
+                                    data-floor="{{ room.floor }}"
+                                    data-wing="{{ room.wing }}"
+                                    data-gender="{{ room.gender }}"
+                                    data-access="{{ room.access_type }}"
+                                    data-type="{{ room.room_type }}"
+                                    style="{% if room.floor != floor %}display: none;{% endif %}"
+                                    onclick="selectRoom(this)">
+                                <span>
+                                    <strong>{{ room.room_number }}</strong>
+                                    <small>{{ room.room_type }} room</small>
+                                </span>
+                                <div>
+                                    {% for bed in room.beds.all %}
+                                    <i class="{{ bed.status }}"
+                                       data-letter="{{ bed.bed_letter }}"
+                                       data-status="{{ bed.status }}"
+                                       >{{ bed.bed_letter }}</i>
+                                    {% endfor %}
+                                </div>
+                            </button>
+                            {% empty %}
+                            <div class="empty-state" style="grid-column: 1 / -1;">
+                                <span>{% icon 'bed' 28 %}</span>
+                                <h2>No rooms configured yet</h2>
+                                <p>Rooms for {{ hostel.name }} are currently being prepared.</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="map-utilities">
+                            <span>STAIRS</span>
+                            <span>LOUNGE</span>
+                            <span>LIFT</span>
+                            <span>LAUNDRY</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Room Details Panel -->
+        <aside class="room-panel">
+            <div class="room-panel-head">
+                <div>
+                    <span class="eyebrow">ROOM DETAILS</span>
+                    <h2 id="panel-room-number">{% if initial_room %}{{ initial_room.room_number }}{% else %}—{% endif %}</h2>
+                    <p id="panel-room-meta">{% if initial_room %}{{ initial_room.floor }} · {{ initial_room.wing }} · {{ initial_room.room_type }}{% else %}Select a room{% endif %}</p>
+                </div>
+            </div>
+
+            <div class="room-meta">
+                <span>
+                    <small>GENDER</small>
+                    <strong id="panel-room-gender">{% if initial_room %}{{ initial_room.gender }}{% else %}—{% endif %}</strong>
+                </span>
+                <span>
+                    <small>ACCESS</small>
+                    <strong id="panel-room-access">{% if initial_room %}{{ initial_room.access_type }}{% else %}Standard{% endif %}</strong>
+                </span>
+            </div>
+
+            <div class="beds" id="panel-beds-list">
+                <h3>Bed availability</h3>
+            </div>
+
+            <div class="assignment">
+                <h3>Interested in {{ hostel.name }}?</h3>
+                <p >Rank this hostel in your application.</p>
+                <a href="{% url 'application' %}?hostel={{ hostel.slug }}" class="btn btn-primary" style="justify-content: center;">
+                    Rank hostel preferences {% icon 'arrow' 15 %}
+                </a>
+            </div>
+        </aside>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script id="rooms-data-json" type="application/json">{{ rooms_data_json|safe }}</script>
+<script id="floor-metrics-json" type="application/json">{{ floor_metrics_json|safe }}</script>
+<script>
+    let roomsData = {};
+    try {
+        roomsData = JSON.parse(document.getElementById('rooms-data-json').textContent || '{}');
+    } catch (e) {
+        console.error('Error loading rooms data:', e);
+    }
+
+    let floorMetrics = {};
+    try {
+        floorMetrics = JSON.parse(document.getElementById('floor-metrics-json').textContent || '{}');
+    } catch (e) {
+        console.error('Error loading floor metrics:', e);
+    }
+
+    let selectedRoomNumber = '{% if initial_room %}{{ initial_room.room_number }}{% endif %}';
+    let studentZoomScale = 1;
+    function applyStudentZoom(scale) {
+        studentZoomScale = Math.max(0.45, Math.min(1.5, Number(scale.toFixed(2))));
+        const viewport = document.getElementById('student-floor-viewport');
+        const canvas = document.getElementById('student-floor-canvas');
+        const sizer = document.getElementById('student-floor-sizer');
+        const pctEl = document.getElementById('student-zoom-pct');
+        if (!canvas || !sizer) return;
+        if (studentZoomScale === 1 && viewport && viewport.clientWidth >= 680) {
+            canvas.style.width = '100%';
+            canvas.style.transform = 'none';
+            sizer.style.width = '100%';
+            sizer.style.height = 'auto';
+        } else {
+            canvas.style.width = '680px';
+            canvas.style.transform = `scale(${studentZoomScale})`;
+            sizer.style.width = `${Math.ceil(canvas.offsetWidth * studentZoomScale)}px`;
+            sizer.style.height = `${Math.ceil(canvas.offsetHeight * studentZoomScale)}px`;
+        }
+        if (pctEl) pctEl.textContent = `${Math.round(studentZoomScale * 100)}%`;
+    }
+    function bedmapZoom(delta) {
+        applyStudentZoom(studentZoomScale + delta);
+    }
+    function bedmapZoomReset() {
+        applyStudentZoom(1);
+    }
+    function bedmapZoomFit() {
+        const viewport = document.getElementById('student-floor-viewport');
+        if (!viewport) return;
+        const avail = viewport.clientWidth - 4;
+        applyStudentZoom(avail < 680 ? (avail / 680) : 1);
+        viewport.scrollLeft = 0;
+    }
+    window.addEventListener('resize', bedmapZoomFit);
+
+    function selectRoom(btn) {
+        if (!btn) return;
+        document.querySelectorAll('#rooms-grid .room-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedRoomNumber = btn.dataset.room;
+        renderRoomDetails(selectedRoomNumber);
+    }
+
+    function renderRoomDetails(roomNumber) {
+        const room = roomsData[roomNumber];
+        if (!room) return;
+
+        document.getElementById('panel-room-number').textContent = room.room_number;
+        document.getElementById('panel-room-meta').textContent = `${room.floor} · ${room.wing} · ${room.room_type}`;
+        document.getElementById('panel-room-gender').textContent = room.gender;
+        document.getElementById('panel-room-access').textContent = room.access;
+
+        const bedsList = document.getElementById('panel-beds-list');
+        if (!bedsList) return;
+
+        let html = '<h3>Bed availability</h3>';
+        if (!room.beds || room.beds.length === 0) {
+            html += '<p style="font-size: 13px; color: var(--muted);">No bed records configured for this room.</p>';
+        } else {
+            room.beds.forEach(bed => {
+                html += `
+                    <div class="bed-person">
+                        <span class="bed-letter ${bed.status}">${bed.letter}</span>
+                        <p>
+                            <strong>Bed ${bed.letter} · ${bed.status_label}</strong>
+                        </p>
+
+                    </div>
+                `;
+            });
+        }
+        bedsList.innerHTML = html;
+    }
+
+    function changeFloor(floor) {
+        const floorSelect = document.getElementById('floor-select');
+        if (floorSelect) floorSelect.value = floor;
+
+        const roomButtons = document.querySelectorAll('#rooms-grid .room-btn');
+        let firstVisibleBtn = null;
+        roomButtons.forEach(btn => {
+            if (btn.dataset.floor === floor) {
+                btn.style.display = '';
+                if (!firstVisibleBtn) firstVisibleBtn = btn;
+            } else {
+                btn.style.display = 'none';
+            }
+        });
+
+        if (floorMetrics && floorMetrics[floor]) {
+            const m = floorMetrics[floor];
+            document.getElementById('summary-available-count').textContent = m.available_count;
+            document.getElementById('summary-occupied-count').textContent = m.occupied_count;
+            document.getElementById('summary-reserved-count').textContent = m.reserved_count;
+            document.getElementById('summary-accessible-count').textContent = m.accessible_count;
+            document.getElementById('summary-total-beds').textContent = m.total_beds;
+            document.getElementById('summary-floor-label').textContent = floor;
+            document.getElementById('floor-title').textContent = floor;
+        }
+
+        if (firstVisibleBtn) {
+            selectRoom(firstVisibleBtn);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (selectedRoomNumber) {
+            renderRoomDetails(selectedRoomNumber);
+        }
+        bedmapZoomFit();
+    });
+</script>
+{% endblock %}

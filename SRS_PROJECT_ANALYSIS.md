@@ -97,14 +97,14 @@ Traditional university housing administration faces systemic operational challen
   - Multi-institution multi-tenancy (designed specifically for single-institution campus deployments).
 
 ### 1.9 Current Implementation Status
-- **Core Architecture & Settings:** Fully Implemented ([backend/nestora/settings.py](file:///Users/harrysmac/Desktop/Django_project/backend/nestora/settings.py))
-- **Domain Models & Migrations:** Fully Implemented ([backend/housing/models.py](file:///Users/harrysmac/Desktop/Django_project/backend/housing/models.py))
-- **Role-Based Auth & Cached Backend:** Fully Implemented ([backend/housing/auth_backend.py](file:///Users/harrysmac/Desktop/Django_project/backend/housing/auth_backend.py))
-- **Role Guards (`@student_required`, `@admin_required`):** Fully Implemented ([backend/housing/decorators.py](file:///Users/harrysmac/Desktop/Django_project/backend/housing/decorators.py))
-- **Student Portal Views:** Fully Implemented ([backend/student/views.py](file:///Users/harrysmac/Desktop/Django_project/backend/student/views.py))
-- **Application Lockout & Quiz Prerequisite:** Fully Implemented ([frontend/templates/student/application.html](file:///Users/harrysmac/Desktop/Django_project/frontend/templates/student/application.html))
-- **Warden Workspace & Bed Map:** Fully Implemented ([backend/admin/views.py](file:///Users/harrysmac/Desktop/Django_project/backend/admin/views.py))
-- **Socket.IO Real-Time Live Sync:** Fully Implemented ([backend/housing/sockets.py](file:///Users/harrysmac/Desktop/Django_project/backend/housing/sockets.py))
+- **Core Architecture & Settings:** Fully Implemented ([nestora/settings.py](nestora/settings.py))
+- **Domain Models & Migrations:** Fully Implemented ([housing/models.py](housing/models.py))
+- **Role-Based Auth & Cached Backend:** Fully Implemented ([housing/auth_backend.py](housing/auth_backend.py))
+- **Role Guards (`@student_required`, `@admin_required`):** Fully Implemented ([housing/decorators.py](housing/decorators.py))
+- **Student Portal Views:** Fully Implemented ([student/views.py](student/views.py))
+- **Student Application Wizard:** Fully Implemented ([student/templates/student/application.html](student/templates/student/application.html))
+- **Warden Workspace & Bed Map:** Fully Implemented ([admin_portal/views.py](admin_portal/views.py))
+- **Socket.IO Real-Time Live Sync:** Fully Implemented ([housing/sockets.py](housing/sockets.py))
 - **Automated Test Suites:** Fully Implemented (`housing/tests.py`, `student/tests.py`, `admin/tests.py`)
 
 ### 1.10 Project Limitations
@@ -143,7 +143,7 @@ Nestora implements a **Hybrid Monolithic Architecture** combining a server-rende
 - **Application Logic Layer (Backend):** Three decoupled Django apps:
   - `housing`: Core domain entities, authentication backend, decorators, and socket broadcaster.
   - `student`: Student-facing views, wizards, matching quizzes, and AJAX endpoints.
-  - `admin`: Warden workspace, interactive SVG/HTML bed map, draft allocation engine, and reporting views.
+  - `admin_portal`: Warden workspace, interactive SVG/HTML bed map, draft allocation engine, and reporting views.
 - **Persistence Layer:** PostgreSQL serverless database with connection pooling, keepalive heartbeats, and unique constraints enforcing zero double-booking.
 - **Real-Time Transport Layer:** Bi-directional Socket.IO gateway running over WebSockets with HTTP long-polling fallback, integrated directly into the WSGI pipeline via `socketio.WSGIApp(sio, django_application)`.
 
@@ -163,7 +163,7 @@ flowchart TD
         WSGI_App["WSGI Application Wrapper\nsocketio.WSGIApp(sio, django_app)"]
     end
 
-    subgraph BackendLayer ["Django Application Framework (backend/)"]
+    subgraph BackendLayer ["Django project and apps"]
         Auth_Guard["Security Guards\n@student_required | @admin_required | CSRF"]
         
         subgraph DjangoApps ["Modular Django Apps"]
@@ -255,7 +255,7 @@ sequenceDiagram
 | **Roommate Matching Engine** | Lifestyle-based peer pairing | 4-point lifestyle assessment, compatibility scoring (0-100%), match bookmarking | `student/views.py`, `templates/student/roommate.html` |
 | **Multi-Step Application Wizard** | 6-step housing preference ranking | Strict roommate quiz lockout takeover, drag-and-drop preference reordering, atomic DB writes | `student/views.py`, `templates/student/application.html` |
 | **Allocation Status & Letters** | Post-application tracking & downloads | 5-stage progress indicator, printable official letters with verification seals | `student/views.py`, `templates/student/status.html`, `templates/student/allocation_letter.html` |
-| **Hostel Change Workflow** | Post-allotment room transfers | Seater selection, automatic credit offset calculation (`newPrice - baseCredit`), undertaking sign-off | `student/views.py`, `templates/student/hostel_change.html` |
+| **Hostel Change Workflow** | Post-allotment room transfers | Reasoned request, warden review, and an auditable decision | `student/views.py`, `templates/student/hostel_change.html` |
 | **Interactive Bed Map** | Visual spatial bed inventory | Floor-by-floor color-coded grid, live reassignment modal, Socket.IO inventory broadcast | `admin/views.py`, `templates/admin_panel/bedmap.html` |
 | **Draft Allocation Engine** | Algorithmic room allotment | Deterministic seed processing (`reproducibility_seed`), quota enforcement, manual override API | `admin/views.py`, `templates/admin_panel/draft_review.html`, `templates/admin_panel/runs.html` |
 | **Audit & Governance Reporting** | Compliance verification | SHA-256 digest audit logging, macro demographic KPIs, waitlist velocity reports | `admin/views.py`, `templates/admin_panel/audit.html`, `templates/admin_panel/reports.html` |
@@ -421,7 +421,7 @@ erDiagram
 
 - **Performance:** Sub-100ms response times achieved via in-memory query caching (`LocMemCache`, 30-min TTL) and Gzip payload compression.
 - **Reliability:** Automatic fallback to SQLite if PostgreSQL connection fails; transactional rollback on write exceptions.
-- **Maintainability:** Full separation between `backend/` Python logic and `frontend/` presentation assets; 25+ reusable SVG template tags.
+- **Maintainability:** App-owned templates with shared root-level templates and static assets; 25+ reusable SVG template tags.
 - **Portability:** Cross-platform execution (macOS, Linux, Windows, Docker).
 
 ---
@@ -466,7 +466,7 @@ sequenceDiagram
     autonumber
     actor Warden as Head Warden
     participant UI as Admin Workspace UI
-    participant Backend as Django Server (backend/admin)
+    participant Backend as Django server (admin_portal)
     participant Sockets as Socket.IO Broadcaster
     participant DB as PostgreSQL Database
     actor Student as Student Browser
@@ -516,7 +516,7 @@ sequenceDiagram
 
 - **Constraints:** Python 3.14+ runtime; Socket.IO threading mode; Single-institution operational domain.
 - **Assumptions:** Single active academic degree per student; truthfulness in roommate quiz responses; hierarchical building model (`Hostel` -> `Room` -> `Bed`).
-- **Dependencies:** Listed in [requirements.txt](file:///Users/harrysmac/Desktop/Django_project/requirements.txt) (`Django`, `psycopg2-binary`, `python-dotenv`, `python-socketio`).
+- **Dependencies:** Listed in [requirements.txt](requirements.txt) (`Django`, `psycopg2-binary`, `python-dotenv`, `python-socketio`).
 
 ---
 
@@ -550,7 +550,7 @@ The following university-specific information cannot be derived from code and mu
 
 ## 17. Additional Technical Findings
 
-1. **`manage.py` Path Injection:** Root entrypoint automatically adds `backend/` to `sys.path`, ensuring modular import integrity.
+1. **Django entry point:** `manage.py` loads `nestora.settings` from the project root.
 2. **Dual Database Architecture:** Native configuration dynamically handles Neon PostgreSQL when available and falls back to SQLite3 without crashing.
 3. **Automatic Avatar Generation:** `Student.save()` method auto-computes 2-letter uppercase monogram initials from full names.
 4. **Mobile Responsive Drawers:** Client script detects screen width (`<= 800px`) to convert sidebar navigation into touch-friendly accordion drawers.

@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Room Change Request | Nestora{% endblock %}
+{% block topbar_title %}Room Change Request{% endblock %}
+{% block content %}
+<div class="page narrow">
+    <div class="page-heading">
+        <h1>Request a room change</h1>
+    </div>
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    <section class="panel">
+        <p><strong>Current assignment</strong> ? {{ letter.hostel_name }}, room {{ letter.room_number }}, bed {{ letter.bed_letter }}</p>
+        <form method="post" action="{% url 'student-room-change' %}" style="display: grid; gap: 16px;">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="preferred-hostel">Preferred hostel</label>
+                <select id="preferred-hostel" name="preferred_hostel" required>
+                    <option value="">Choose a hostel</option>
+                    {% for hostel in hostels %}<option value="{{ hostel.name }}">{{ hostel.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="reason-category">Reason</label>
+                <select id="reason-category" name="reason_category" required>
+                    <option value="">Choose a reason</option>
+                    {% for value, label in reason_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="request-details">Details for the warden</label>
+                <textarea id="request-details" name="details" rows="4" required></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit">Submit for review</button>
+        </form>
+    </section>
+    {% if requests %}
+    <section class="panel" style="margin-top: 24px;">
+        <h2>Your requests</h2>
+        <ul>
+            {% for change in requests %}
+            <li>{{ change.created_at|date:"j M Y" }} ? {{ change.preferred_hostel }} ? {{ change.get_status_display }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

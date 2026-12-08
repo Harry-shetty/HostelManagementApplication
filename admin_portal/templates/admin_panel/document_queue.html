@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% load housing_tags %}
+
+{% block title %}Document Verification Queue | Nestora{% endblock %}
+{% block topbar_title %}Document Verification Queue (M2){% endblock %}
+
+{% block content %}
+<div class="page">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">MODULE M2 · DOCUMENT VERIFICATION</span>
+            <h1>Student Document Verification Queue</h1>
+            <p>Inspect uploaded supporting documents, approve or reject with a documented reason, and automatically re-evaluate eligibility.</p>
+        </div>
+        <div style="display: flex; gap: 8px;">
+            <a href="{% url 'admin-documents' %}" class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-secondary{% endif %}">All</a>
+            <a href="{% url 'admin-documents' %}?status=pending" class="btn {% if status_filter == 'pending' %}btn-primary{% else %}btn-secondary{% endif %}">Pending ({{ pending_count }})</a>
+            <a href="{% url 'admin-documents' %}?status=approved" class="btn {% if status_filter == 'approved' %}btn-primary{% else %}btn-secondary{% endif %}">Approved ({{ approved_count }})</a>
+            <a href="{% url 'admin-documents' %}?status=rejected" class="btn {% if status_filter == 'rejected' %}btn-primary{% else %}btn-secondary{% endif %}">Rejected ({{ rejected_count }})</a>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div style="margin-bottom: 18px; display: flex; flex-direction: column; gap: 8px;">
+        {% for message in messages %}
+        <div class="op-alert {% if message.tags == 'error' %}op-alert-error{% else %}op-alert-success{% endif %}">
+            <strong>{{ message }}</strong>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <section class="panel" style="padding: 20px;">
+        <div class="op-table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Application</th><th>Student</th><th>Document</th><th>Status</th><th>Eligibility Notes</th><th>Review Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for app in applications %}
+                    <tr>
+                        <td><code>{{ app.application_id }}</code></td>
+                        <td><strong>{{ app.student.name }}</strong><br><small>{{ app.student.student_id }}</small></td>
+                        <td>
+                            {% if app.document_file %}
+                                <a href="{% url 'application-document' app.pk %}" target="_blank">View File</a>
+                            {% else %}
+                                <span style="color: var(--muted);">No file uploaded</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="tag {% if app.document_status == 'approved' %}tag-success{% elif app.document_status == 'rejected' %}tag-warning{% else %}tag-neutral{% endif %}">
+                                {{ app.get_document_status_display }}
+                            </span>
+                            {% if app.document_review_reason %}
+                            <div style="font-size: 11px; color: var(--muted); margin-top: 4px;">{{ app.document_review_reason }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if app.eligibility_reasons %}
+                                <ul style="margin: 0; padding-left: 16px; font-size: 11px;">
+                                    {% for r in app.eligibility_reasons %}<li>{{ r }}</li>{% endfor %}
+                                </ul>
+                            {% else %}
+                                <span class="tag tag-success">Eligible</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="POST" action="{% url 'admin-documents' %}" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                                {% csrf_token %}
+                                <input type="hidden" name="application_id" value="{{ app.id }}">
+                                <input type="text" name="reason" placeholder="Reason (required for reject)" style="min-width: 170px; height: 34px;">
+                                <button type="submit" name="decision" value="approve" class="btn btn-primary" style="min-height: 34px; padding: 0 12px;">Approve</button>
+                                <button type="submit" name="decision" value="reject" class="btn btn-secondary" style="min-height: 34px; padding: 0 12px;">Reject</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 24px;">No applications in this queue.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

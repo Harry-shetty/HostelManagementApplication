@@ -11,6 +11,9 @@ ENV/
 env.bak/
 venv.bak/
 
+# Test artifacts
+.hypothesis/
+
 # Django
 *.log
 local_settings.py

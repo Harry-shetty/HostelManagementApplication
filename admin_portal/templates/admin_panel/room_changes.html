@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block title %}Room Change Requests | Nestora{% endblock %}
+{% block topbar_title %}Room Change Requests{% endblock %}
+
+{% block content %}
+<div class="page">
+    <div class="page-heading"><h1>Room change requests</h1></div>
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    {% for change in room_change_requests %}
+    <section class="panel" style="margin-bottom: 16px;">
+        <h2>{{ change.student.name }} · {{ change.student.student_id }}</h2>
+        <p>{{ change.current_bed_label }} → {{ change.preferred_hostel }}</p>
+        <p>{{ change.get_reason_category_display }} · {{ change.get_status_display }}</p>
+        <p>{{ change.details }}</p>
+        {% if change.status == 'pending' %}
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="request_id" value="{{ change.pk }}">
+            <label for="reason-{{ change.pk }}">Decision reason</label>
+            <input id="reason-{{ change.pk }}" name="reason" required>
+            <button class="btn btn-primary" name="decision" value="approved">Approve request</button>
+            <button class="btn btn-secondary" name="decision" value="declined">Decline request</button>
+        </form>
+        {% endif %}
+    </section>
+    {% empty %}
+    <p>No room change requests.</p>
+    {% endfor %}
+</div>
+{% endblock %}

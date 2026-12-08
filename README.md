@@ -1,7 +1,7 @@
 # Nestora — University Student Housing & Allocation System (P03 Track P)
 
 <p align="center">
-  <img src="frontend/static/logo.svg" alt="Nestora Logo" width="88" height="88">
+  <img src="static/logo.svg" alt="Nestora Logo" width="88" height="88">
 </p>
 
 <p align="center">
@@ -56,10 +56,10 @@
 
 ### Student Portal
 - **Unified Main Page (`Find a Hostel` — `/hostels/`):** Combines the active intake cycle hero, application deadline, 5-stage application progress tracker, 4 summary KPIs, and interactive campus hostel discovery with live bed availability.
-- **Privacy-Preserving Roommate Matching (`/roommate/`):** Encrypted lifestyle questionnaire; once completed, displays the student's saved questions and answers with per-question **Edit** buttons (pre-filled) and **Withdraw consent & delete data**. Other students only see compatibility scores and high-level themes.
-- **6-Step Housing Application Wizard (`/application/`):** Enforces open cycle window (`window_open <= now <= window_close`), roommate quiz prerequisite, ranked hostel & room-type preferences, accessibility flag, preferred roommate, and supporting document upload.
+- **Privacy-Preserving Roommate Matching (`/roommate/`):** Encrypted lifestyle questionnaire; once completed, displays the student's saved questions and answers with per-question **Edit** buttons (pre-filled) and **Withdraw consent & delete data**. Other students only see aggregate compatibility scores.
+- **6-Step Housing Application Wizard (`/application/`):** Enforces open cycle window (`window_open <= now <= window_close`), ranked hostel & room-type preferences, accessibility flag, preferred roommate, and supporting document upload.
 - **Allocation Status & WeasyPrint PDF Letters (`/status/`, `/status/letter/pdf/`):** Track allocation progress, view HTML letters, download official WeasyPrint PDFs, and submit post-allocation room/seater change requests (`/hostel-change/`).
-- **Read-Only Campus Bed Map on Profile (`/profile/`):** View campus floor plans and live bed statuses (`Available`, `Occupied`, `Reserved`, `Accessible`, plus `Your Assigned Bed` highlight) with strict PII isolation (other students' identities are never exposed).
+- **Student Profile (`/profile/`):** View your student ID, programme, and year, update your contact details, and change your password.
 
 ### Warden & Administrative Workspace (`/admin-workspace/`)
 - **Executive Operations Dashboard:** Live campus occupancy KPIs, quota distribution, exception counts, and activity feed.
@@ -103,7 +103,7 @@
 
 ## User Roles & 6-Role Access Control
 
-Nestora enforces a **6-role RBAC matrix** in `backend/housing/decorators.py` across both HTML views and `/api/v1/` endpoints:
+Nestora enforces a **6-role RBAC matrix** in `housing/decorators.py` across both HTML views and `/api/v1/` endpoints:
 
 | Role | Code | Username | Password | Scope & Permissions |
 | :--- | :--- | :--- | :--- | :--- |
@@ -111,7 +111,7 @@ Nestora enforces a **6-role RBAC matrix** in `backend/housing/decorators.py` acr
 | **Chief Warden** | `chief_warden` | `admin` | `admin123` | Campus-wide draft review, cross-hostel overrides, approval-gated publication, runs, audit logs, and reports. |
 | **Hostel Warden** | `warden` | `warden` | `warden123` | Scoped strictly to their `assigned_hostel` (e.g. Boys Hostel 1) for bed map overrides, draft review, and publication. |
 | **Hostel Admin** | `hostel_admin` | `hostel_admin` | `hostel123` | Inventory CRUD (Hostels/Blocks/Rooms/Beds), CSV bulk import, cycle configuration, and document verification queue. |
-| **Dean** | `dean` | `dean` | `dean123` | **Read-only** access to executive overview, reports/analytics, audit logs, and read-only `/api/v1/` views. Mutating requests return `403`. |
+| **Dean** | `dean` | `dean` | `dean123` | **Read-only** access to executive overview, reports, and the occupancy API. Mutating requests return `403`. |
 | **System Admin** | `sys_admin` | `sys_admin` | `sysadmin123` | Full platform administration, all modules, and Django Admin (`/django-admin/`). |
 
 All 6 demo accounts are available as **1-click quick-fill pills** on `/login/`.
@@ -120,7 +120,7 @@ All 6 demo accounts are available as **1-click quick-fill pills** on `/login/`.
 
 ## P03 REST API v1
 
-Mounted under `/api/v1/` (`backend/housing/api_urls.py`):
+Mounted under `/api/v1/` (`housing/api_urls.py`):
 
 | Method | Endpoint | Purpose |
 | :--- | :--- | :--- |
@@ -148,8 +148,8 @@ Mounted under `/api/v1/` (`backend/housing/api_urls.py`):
 
 ## Design System & Theme Engine
 
-- **Unified Design Layer (`frontend/static/css/design-system.css`):** `Plus Jakarta Sans`, `Inter`, and `JetBrains Mono` with `tabular-nums`, custom motion curves (`--ease-out`, `--ease-in-out`), tactile `:active` feedback, `@media (hover: hover)` gating, and `prefers-reduced-motion` support.
-- **Editorial Split-Screen Login (`frontend/templates/housing/login.html`):** Architectural hero paired with a clean sign-in panel and 6-role demo switcher.
+- **Unified Design Layer (`static/css/design-system.css`):** `Plus Jakarta Sans`, `Inter`, and `JetBrains Mono` with `tabular-nums`, custom motion curves (`--ease-out`, `--ease-in-out`), tactile `:active` feedback, `@media (hover: hover)` gating, and `prefers-reduced-motion` support.
+- **Editorial Split-Screen Login (`housing/templates/housing/login.html`):** Sign-in panel with three opt-in development demo shortcuts.
 - **Light & Dark Mode:** Instant `localStorage`-persisted theme switching without Flash of Unstyled Content (FOUC).
 
 ---
@@ -182,10 +182,12 @@ python3 manage.py seed_data
 python3 manage.py runserver 8000
 ```
 
-- **Sign In (6-role demo pills):** http://127.0.0.1:8000/login/
+- **Sign in:** http://127.0.0.1:8000/login/
 - **Student Portal (Find a Hostel):** http://127.0.0.1:8000/hostels/
 - **Warden Admin Workspace:** http://127.0.0.1:8000/admin-workspace/
 - **Django Admin Site:** http://127.0.0.1:8000/django-admin/
+
+After seeding demo data, set `NESTORA_DEMO_LOGIN=1` in the local development environment before starting Django to show quick sign-in buttons for Admin, Warden, and Student.
 
 ---
 
@@ -223,8 +225,8 @@ DATABASE_URL= DB_ENGINE=sqlite POSTGRES_DB= DB_NAME= python3 manage.py test
 # Run Hypothesis property-based & governance suite
 DATABASE_URL= DB_ENGINE=sqlite POSTGRES_DB= DB_NAME= python3 manage.py test housing.tests_engine
 
-# Run the 8,000-bed x 8,000-applicant performance benchmark (verified at ~4.32s)
-python3 manage.py benchmark_allocation --beds 8000 --applicants 8000
+# Run the 8,000-bed x 8,000-applicant performance benchmark
+python3 manage.py benchmark_allocation --count 8000
 ```
 
 ---
@@ -232,48 +234,23 @@ python3 manage.py benchmark_allocation --beds 8000 --applicants 8000
 ## Directory Structure
 
 ```text
-Django_project/
-├── manage.py                              # Root Django CLI entrypoint (adds backend/ to sys.path)
-├── requirements.txt                       # Python dependencies (Django, Celery, Redis, WeasyPrint, Hypothesis, Cryptography)
-├── Dockerfile                             # Production container image (Python 3.12 + libpango/libcairo)
-├── docker-compose.yml                     # PostgreSQL 16 + Redis 7 + Gunicorn Web + Celery Worker
-├── README.md                              # Project documentation
-├── docs/
-│   ├── POLICY_TO_RULE_MAPPING.md          # Policy-to-rule & constraint traceability matrix
-│   └── PHASE_IMPLEMENTATION_SUMMARY.md    # Detailed Phase 1–8 code change summary
-│
-├── backend/
-│   ├── nestora/                           # Project config (settings.py, urls.py, celery.py, wsgi.py, asgi.py)
-│   ├── student/                           # Student portal (views.py, urls.py, tests.py)
-│   ├── admin/                             # Warden & admin workspace (views.py, inventory_cycle_views.py, urls.py, tests.py)
-│   └── housing/                           # Core domain & services
-│       ├── models.py                      # Hostel, Block, Room, Bed, Application, AllocationRun, Override, AuditLog
-│       ├── fields.py                      # Fernet EncryptedTextField / EncryptedCharField
-│       ├── decorators.py                  # 6-role RBAC guards
-│       ├── api_urls.py / api_views.py     # P03 REST API v1 endpoints
-│       ├── tasks.py                       # Celery async allocation tasks
-│       ├── sockets.py                     # Socket.IO real-time broadcaster
-│       ├── services/
-│       │   ├── eligibility.py             # M3 rule-based eligibility evaluator
-│       │   ├── compatibility.py           # M5 pairwise compatibility scoring engine
-│       │   ├── allocation_engine.py       # M6 deterministic seeded allocation engine
-│       │   ├── waitlist.py                # M8 automatic waiting-list promotion
-│       │   └── notifications.py           # M9 multi-channel notification dispatcher
-│       ├── management/commands/
-│       │   ├── seed_data.py               # 6-role + campus inventory seeder
-│       │   └── benchmark_allocation.py    # 8,000-bed performance benchmark
-│       └── tests_*.py                     # M1–M9, Hypothesis property-based & governance test suites
-│
-└── frontend/
-    ├── templates/
-    │   ├── base.html                      # Global shell, navigation & theme engine
-    │   ├── housing/                       # Split-screen login, signup, 403 access denied
-    │   ├── student/                       # hostels, roommate, application, status, allocation_letter, hostel_change, profile
-    │   └── admin_panel/                   # admin_overview, bedmap, inventory_manage, cycles, document_queue, draft_review, runs, reports, audit
-    └── static/
-        ├── css/style.css                  # Base layout & component styles
-        ├── css/design-system.css          # Unified typography, motion & Operate-mode craft layer
-        └── js/main.js                     # Theme engine, modals, drawers & Socket.IO client
+Nestora/
+??? manage.py                 # Django management commands
+??? nestora/                  # Settings, root URLs, ASGI, WSGI, and Celery
+??? housing/                  # Models, migrations, policy, allocation, and API
+?   ??? management/commands/ # Demo seed and benchmark
+?   ??? services/             # Eligibility, matching, allocation, and publication
+?   ??? templates/housing/    # Authentication and access-denied pages
+??? student/                  # Student portal views, URLs, and tests
+?   ??? templates/student/
+??? admin_portal/             # Warden and admin workspace views, URLs, and tests
+?   ??? templates/admin_panel/
+??? templates/                # Shared base template
+??? static/                   # Shared styles, scripts, and images
+??? docs/
+??? requirements.txt
+??? Dockerfile
+??? docker-compose.yml
 ```
 
 ---

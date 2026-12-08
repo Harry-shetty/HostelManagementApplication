@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% load housing_tags %}
+
+{% block title %}Allocation Status | Nestora{% endblock %}
+{% block topbar_title %}Application Status{% endblock %}
+
+{% block content %}
+<style>
+.governance-guarantee-box {
+    margin: 16px 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #f4faf6;
+    border: 1px solid #d5ebd9;
+    color: var(--charcoal);
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+.governance-guarantee-box strong {
+    color: var(--forest);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13px;
+}
+[data-theme="dark"] .governance-guarantee-box {
+    background: #15291f !important;
+    border: 1px solid #234333 !important;
+    color: #dcece3 !important;
+}
+[data-theme="dark"] .governance-guarantee-box strong {
+    color: var(--lime) !important;
+}
+[data-theme="dark"] .auth-note {
+    background: rgba(245, 158, 11, 0.14) !important;
+    border-left: 3px solid #f59e0b !important;
+    color: #fef3c7 !important;
+}
+[data-theme="dark"] .auth-note strong {
+    color: #fbbf24 !important;
+}
+[data-theme="dark"] .auth-note p {
+    color: #fde68a !important;
+}
+[data-theme="dark"] .auth-note-link,
+[data-theme="dark"] .auth-note a {
+    color: var(--lime) !important;
+    text-decoration: underline !important;
+}
+[data-theme="dark"] .status-banner.status-banner-empty {
+    background: #12221b !important;
+    border: 1px dashed #234433 !important;
+}
+[data-theme="dark"] .status-banner.status-banner-empty > span {
+    background: #182e23 !important;
+    color: var(--lime) !important;
+    border: 1px solid #234433 !important;
+}
+[data-theme="dark"] .status-banner.status-banner-empty h2 {
+    color: #f1f7f4 !important;
+}
+[data-theme="dark"] .status-banner.status-banner-empty p {
+    color: #9cb3a8 !important;
+}
+[data-theme="dark"] .status-banner.status-banner-empty > div:last-child {
+    border-left: 1px solid #234433 !important;
+}
+.btn-lime,
+[data-theme="dark"] .btn-lime,
+[data-theme="dark"] .status-banner.status-banner-empty a.btn {
+    background: var(--lime) !important;
+    color: #0c1a14 !important;
+}
+.btn-lime *,
+[data-theme="dark"] .btn-lime *,
+[data-theme="dark"] .status-banner.status-banner-empty a.btn * {
+    color: #0c1a14 !important;
+    stroke: #0c1a14 !important;
+    fill: #0c1a14 !important;
+}
+</style>
+<div class="page">
+    {% if messages %}
+    <div style="margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px;">
+        {% for message in messages %}
+        <div style="padding: 14px 18px; border-radius: 12px; background: #e3f3e7; color: var(--forest); border: 1px solid #c0e6cb; display: flex; align-items: center; gap: 10px; animation: card-rise 0.3s ease;">
+            {% icon 'check' 18 %}
+            <strong>{{ message }}</strong>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div id="allocation-status-content">
+        {% include 'student/allocation_status_content.html' %}
+    </div>
+</div>
+
+<script>
+(() => {
+    const content = document.getElementById('allocation-status-content');
+    const statusUrl = "{% url 'status' %}?fragment=1";
+    let refreshing = false;
+    let lastMarkup = content.innerHTML.trim();
+
+    async function refreshStatus() {
+        if (document.hidden || refreshing) return;
+        refreshing = true;
+        try {
+            const response = await fetch(statusUrl, { cache: 'no-store' });
+            if (!response.ok || response.redirected) return;
+            const markup = (await response.text()).trim();
+            if (markup === lastMarkup || content.contains(document.activeElement)) return;
+            content.innerHTML = markup;
+            lastMarkup = markup;
+        } catch {
+            // A later refresh can recover from a temporary network error.
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    window.setInterval(refreshStatus, 15000);
+    document.addEventListener('visibilitychange', refreshStatus);
+})();
+</script>
+{% endblock %}

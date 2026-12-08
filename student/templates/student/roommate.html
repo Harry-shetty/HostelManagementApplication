@@ -1,0 +1,537 @@
+{% extends 'base.html' %}
+{% load housing_tags %}
+
+{% block title %}Roommate Match | Nestora{% endblock %}
+{% block topbar_title %}Roommate Matching{% endblock %}
+
+{% block content %}
+<style>
+/* Roommate Matching Quiz & Intro Dark Mode Styles */
+[data-theme="dark"] .quiz-card {
+    background: #12221b !important;
+    border: 1px solid #1e352a !important;
+    box-shadow: 0 16px 45px rgba(0, 0, 0, 0.5) !important;
+    color: #e6f0eb !important;
+}
+[data-theme="dark"] .quiz-card h1 {
+    color: #f1f7f4 !important;
+}
+[data-theme="dark"] .quiz-card p {
+    color: #9cb3a8 !important;
+}
+[data-theme="dark"] .quiz-card .eyebrow {
+    color: var(--lime) !important;
+}
+[data-theme="dark"] .quiz-top .back-link,
+[data-theme="dark"] .quiz-top .text-link,
+[data-theme="dark"] .quiz-top span {
+    color: #9cb3a8 !important;
+}
+[data-theme="dark"] .quiz-top .back-link:hover,
+[data-theme="dark"] .quiz-top .text-link:hover {
+    color: var(--lime) !important;
+}
+[data-theme="dark"] .mini-progress {
+    background: #1e352a !important;
+}
+[data-theme="dark"] .mini-progress span {
+    background: var(--lime) !important;
+}
+[data-theme="dark"] .option-list button {
+    background: #162820 !important;
+    border: 1.5px solid #1e352a !important;
+    color: #e6f0eb !important;
+}
+[data-theme="dark"] .option-list button:hover {
+    background: #1c3528 !important;
+    border-color: rgba(200, 241, 105, 0.4) !important;
+}
+[data-theme="dark"] .option-list button.selected {
+    background: #183728 !important;
+    border-color: var(--lime) !important;
+    box-shadow: 0 0 0 1.5px var(--lime) !important;
+    color: #ffffff !important;
+}
+[data-theme="dark"] .option-list button > span {
+    background: #112019 !important;
+    color: #8ea296 !important;
+}
+[data-theme="dark"] .option-list button.selected > span {
+    background: var(--lime) !important;
+    color: #0c1a14 !important;
+}
+[data-theme="dark"] .quiz-actions {
+    border-top: 1px solid #1e352a !important;
+}
+[data-theme="dark"] .quiz-actions span {
+    color: #8ea296 !important;
+}
+[data-theme="dark"] #quiz-next-btn:not(:disabled) {
+    background: var(--lime) !important;
+    color: #0c1a14 !important;
+}
+[data-theme="dark"] #quiz-next-btn:not(:disabled) * {
+    color: #0c1a14 !important;
+    stroke: #0c1a14 !important;
+}
+[data-theme="dark"] #quiz-next-btn:disabled {
+    background: #193326 !important;
+    border: 1px solid #1e352a !important;
+    color: #4b6657 !important;
+    opacity: 0.7 !important;
+}
+[data-theme="dark"] .privacy-footer {
+    color: #8ea296 !important;
+}
+[data-theme="dark"] .privacy-note {
+    background: #162820 !important;
+    border-color: #1e352a !important;
+    color: #e6f0eb !important;
+}
+[data-theme="dark"] .privacy-note strong {
+    color: var(--lime) !important;
+}
+[data-theme="dark"] .privacy-note p {
+    color: #9cb3a8 !important;
+}
+[data-theme="dark"] .match-hero h1 {
+    color: #f1f7f4 !important;
+}
+[data-theme="dark"] .match-hero p {
+    color: #9cb3a8 !important;
+}
+[data-theme="dark"] .match-features {
+    border-top-color: #1e352a !important;
+}
+[data-theme="dark"] .match-features div {
+    border-right-color: #1e352a !important;
+}
+[data-theme="dark"] .match-features strong {
+    color: #f1f7f4 !important;
+}
+[data-theme="dark"] .match-features span {
+    color: #8ea296 !important;
+}
+[data-theme="dark"] .required-app-banner {
+    background: rgba(245, 158, 11, 0.12) !important;
+    border-color: rgba(245, 158, 11, 0.35) !important;
+}
+[data-theme="dark"] .required-app-banner strong {
+    color: #fbbf24 !important;
+}
+[data-theme="dark"] .required-app-banner span {
+    color: #fde68a !important;
+}
+</style>
+<!-- Mode 1: Intro -->
+<div id="roommate-intro" class="page narrow">
+    {% if has_filled_answers %}
+    <!-- Filled Questionnaire Summary & Edit View -->
+    <div class="panel" style="padding: 28px; margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px;">
+            <div>
+                <span class="tag tag-success" style="margin-bottom: 10px;">{% icon 'check' 13 %} QUESTIONNAIRE COMPLETED</span>
+                <h1 style="margin: 0 0 6px; font-size: 26px;">Your lifestyle answers</h1>
+                <p style="margin: 0; font-size: 13.5px; color: var(--muted);">
+                    Your responses are encrypted and private. Other students can see your compatibility score.
+                </p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="btn btn-primary" type="button" onclick="editQuiz(0)">
+                    Edit answers {% icon 'arrow' 16 %}
+                </button>
+                <button class="btn btn-secondary" type="button" onclick="showMatches()">
+                    View my matches
+                </button>
+            </div>
+        </div>
+
+        <div style="display: grid; gap: 12px; margin-bottom: 22px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); flex-wrap: wrap;">
+                <div>
+                    <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px;">Question 1 of 3</small>
+                    <strong style="display: block; font-size: 14px; margin-bottom: 2px;">When do you usually go to sleep?</strong>
+                    <span id="saved-ans-sleep" class="tag tag-info" style="margin-top: 6px;">{{ roommate_profile.sleep_schedule|default:'Not set' }}</span>
+                </div>
+                <button type="button" class="btn btn-secondary" style="padding: 7px 14px; font-size: 12.5px;" onclick="editQuiz(0)">
+                    Edit
+                </button>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); flex-wrap: wrap;">
+                <div>
+                    <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px;">Question 2 of 3</small>
+                    <strong style="display: block; font-size: 14px; margin-bottom: 2px;">How do you prefer shared spaces?</strong>
+                    <span id="saved-ans-clean" class="tag tag-info" style="margin-top: 6px;">{{ roommate_profile.cleanliness|default:'Not set' }}</span>
+                </div>
+                <button type="button" class="btn btn-secondary" style="padding: 7px 14px; font-size: 12.5px;" onclick="editQuiz(1)">
+                    Edit
+                </button>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); flex-wrap: wrap;">
+                <div>
+                    <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px;">Question 3 of 3</small>
+                    <strong style="display: block; font-size: 14px; margin-bottom: 2px;">What noise level works for you?</strong>
+                    <span id="saved-ans-noise" class="tag tag-info" style="margin-top: 6px;">{{ roommate_profile.noise_level|default:'Not set' }}</span>
+                </div>
+                <button type="button" class="btn btn-secondary" style="padding: 7px 14px; font-size: 12.5px;" onclick="editQuiz(2)">
+                    Edit
+                </button>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--line);">
+            <span style="font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px;">
+                {% icon 'shield' 14 %} Encrypted at rest &middot; Only visible to you
+            </span>
+            <form method="POST" action="{% url 'withdraw-roommate-consent' %}" onsubmit="return confirm('Permanently delete your encrypted lifestyle questionnaire answers and withdraw matching consent?');">
+                {% csrf_token %}
+                <button class="btn btn-secondary" type="submit" style="color: #dc2626; font-size: 12.5px; padding: 7px 14px;">
+                    Withdraw consent &amp; delete data
+                </button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div class="match-hero">
+        <span class="hero-icon">{% icon 'spark' 28 %}</span>
+        <span class="tag tag-info">PRIVATE BY DESIGN</span>
+        <h1>Find someone you’ll<br>feel at home with.</h1>
+        <p>A short lifestyle questionnaire helps us suggest compatible roommates—not identical ones.</p>
+        <div class="privacy-note">
+            {% icon 'shield' %}
+            <p>
+                <strong>Your answers are voluntary and private.</strong><br>
+                We only show compatibility themes. Your raw answers are never shared with other students.
+            </p>
+        </div>
+        <button class="btn btn-primary" type="button" onclick="startQuiz()">
+            Start questionnaire · 4 min {% icon 'arrow' 17 %}
+        </button>
+        <button class="text-link centered" type="button" onclick="showMatches()">
+            Preview sample matches
+        </button>
+    </div>
+    <div class="match-features">
+        <div>
+            {% icon 'clock' %}
+            <strong>Quick to complete</strong>
+            <span>About 4 minutes</span>
+        </div>
+        <div>
+            {% icon 'shield' %}
+            <strong>Consent-led</strong>
+            <span>Update or withdraw anytime</span>
+        </div>
+        <div>
+            {% icon 'spark' %}
+            <strong>Thoughtful matching</strong>
+            <span>Based on shared living habits</span>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Mode 2: Quiz -->
+<div id="roommate-quiz" class="page narrow" style="display: none;">
+    <div class="quiz-top">
+        <button class="back-link" type="button" onclick="quizBack()">← Back</button>
+        <span id="quiz-question-counter">Question 1 of 3</span>
+        <button class="text-link" type="button" onclick="showMatches()">Exit questionnaire</button>
+    </div>
+    <div class="mini-progress">
+        <span id="quiz-progress-bar" style="width: 33.33%;"></span>
+    </div>
+    <section class="quiz-card">
+        <span class="eyebrow">YOUR LIFESTYLE</span>
+        <h1 id="quiz-question-text">When do you usually go to sleep?</h1>
+        <p id="quiz-hint-text">Choose the option closest to your typical weekday.</p>
+        <div class="option-list" id="quiz-options-container">
+            <!-- Rendered by JS -->
+        </div>
+        <div class="quiz-actions">
+            <label><input id="lifestyle-consent" type="checkbox"> I consent to using my encrypted answers to calculate compatibility scores.</label>
+            <p id="quiz-save-error" role="alert"></p>
+            <button class="btn btn-primary" id="quiz-next-btn" type="button" disabled onclick="quizNext()">
+                Continue {% icon 'arrow' 17 %}
+            </button>
+        </div>
+    </section>
+    <p class="privacy-footer">
+        {% icon 'shield' 15 %} Answers are encrypted and used only to calculate compatibility.
+    </p>
+</div>
+
+<!-- Mode 3: Matches -->
+<div id="roommate-matches" class="page" style="display: none;">
+    <div class="page-heading">
+        <div>
+            <span class="eyebrow">ROOMMATE MATCH</span>
+            <h1>Your compatibility matches</h1>
+            <p>Based on the preferences you chose. Only compatibility themes are shown.</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-secondary" type="button" onclick="showSavedAnswers()">
+                View my answers
+            </button>
+            <button class="btn btn-secondary" type="button" onclick="editQuiz(0)">
+                Edit preferences
+            </button>
+            <form method="POST" action="{% url 'withdraw-roommate-consent' %}" onsubmit="return confirm('Permanently delete your encrypted lifestyle questionnaire answers and withdraw matching consent?');">
+                {% csrf_token %}
+                <button class="btn btn-secondary" type="submit" style="color: #dc2626;">
+                    Withdraw consent &amp; delete data
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="match-summary" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+            <span>{% icon 'spark' %}</span>
+            <p>
+                <strong>Great news—there are 12 strong matches for you.</strong><br>
+                Your top matches share your quiet study style and approach to shared spaces.
+            </p>
+        </div>
+        <a href="{{ next_url|default:'/hostels/' }}" class="btn btn-primary btn-lime" style="background: var(--lime); color: #0c1a14; font-weight: 700; white-space: nowrap; padding: 10px 18px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
+            {% if 'application' in next_url %}Proceed to Application{% else %}Proceed to Find a Hostel{% endif %} {% icon 'arrow' 17 %}
+        </a>
+    </div>
+
+    <div class="match-grid">
+        {% for match in matches %}
+        <article class="match-card">
+            {% if match.is_best_match %}
+                <span class="best">BEST MATCH</span>
+            {% endif %}
+            <div class="match-person">
+                <span class="avatar avatar-xl {{ match.suggested_student.avatar_color }}">
+                    {{ match.suggested_student.avatar_initials }}
+                </span>
+                <div>
+                    <h2>{{ match.suggested_student.name }}</h2>
+                    <p>{{ match.suggested_student.programme }} · {{ match.suggested_student.year }}</p>
+                    <small>Photography · Cooking · Afrobeats</small>
+                </div>
+                <div class="score">
+                    <strong>{{ match.compatibility_score }}%</strong>
+                    <span>compatible</span>
+                </div>
+            </div>
+            <div class="compat-bar">
+                <span style="width: {{ match.compatibility_score }}%;"></span>
+            </div>
+            <div class="match-actions">
+
+                <button class="btn {% if match.is_saved %}btn-primary{% else %}btn-dark{% endif %}" type="button" onclick="toggleSaveMatch(this, {{ match.id }})">
+                    {% if match.is_saved %}Match saved{% else %}Save match{% endif %}
+                </button>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const quizQuestions = [
+        {
+            q: 'When do you usually go to sleep?',
+            hint: 'Choose the option closest to your typical weekday.',
+            options: ['Before 10 PM', '10 PM – 12 AM', '12 AM – 2 AM', 'After 2 AM']
+        },
+        {
+            q: 'How do you prefer shared spaces?',
+            hint: 'There are no right or wrong answers.',
+            options: ['Very tidy', 'Generally tidy', 'Relaxed', 'Flexible']
+        },
+        {
+            q: 'What noise level works for you?',
+            hint: 'Think about studying and relaxing in your room.',
+            options: ['Very quiet', 'Low background noise', 'Music is okay', 'Flexible']
+        }
+    ];
+
+    let currentStep = 0;
+    let selectedAnswers = [];
+    const savedAnswers = {{ saved_answers_json|safe }};
+
+    function prefillFromSaved() {
+        const vals = [savedAnswers.sleep_schedule, savedAnswers.cleanliness, savedAnswers.noise_level];
+        selectedAnswers = quizQuestions.map((q, idx) => {
+            const matchIdx = q.options.indexOf(vals[idx]);
+            return matchIdx >= 0 ? matchIdx : undefined;
+        });
+    }
+
+    function startQuiz() {
+        currentStep = 0;
+        prefillFromSaved();
+        document.getElementById('roommate-intro').style.display = 'none';
+        document.getElementById('roommate-matches').style.display = 'none';
+        document.getElementById('roommate-quiz').style.display = 'block';
+        renderQuestion();
+    }
+
+    function editQuiz(stepIdx) {
+        prefillFromSaved();
+        currentStep = (typeof stepIdx === 'number' && stepIdx >= 0 && stepIdx < quizQuestions.length) ? stepIdx : 0;
+        document.getElementById('roommate-intro').style.display = 'none';
+        document.getElementById('roommate-matches').style.display = 'none';
+        document.getElementById('roommate-quiz').style.display = 'block';
+        renderQuestion();
+    }
+
+    function showSavedAnswers() {
+        document.getElementById('roommate-quiz').style.display = 'none';
+        document.getElementById('roommate-matches').style.display = 'none';
+        document.getElementById('roommate-intro').style.display = 'block';
+    }
+
+    function showMatches() {
+        document.getElementById('roommate-intro').style.display = 'none';
+        document.getElementById('roommate-quiz').style.display = 'none';
+        document.getElementById('roommate-matches').style.display = 'block';
+    }
+
+    function renderQuestion() {
+        const q = quizQuestions[currentStep];
+        document.getElementById('quiz-question-counter').textContent = `Question ${currentStep + 1} of ${quizQuestions.length}`;
+        document.getElementById('quiz-progress-bar').style.width = `${((currentStep + 1) / quizQuestions.length) * 100}%`;
+        document.getElementById('quiz-question-text').textContent = q.q;
+        document.getElementById('quiz-hint-text').textContent = q.hint;
+
+        const nextBtn = document.getElementById('quiz-next-btn');
+        if (currentStep === quizQuestions.length - 1) {
+            nextBtn.innerHTML = `See my matches <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>`;
+        } else {
+            nextBtn.innerHTML = `Continue <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>`;
+        }
+        nextBtn.disabled = (selectedAnswers[currentStep] === undefined);
+
+        const container = document.getElementById('quiz-options-container');
+        container.innerHTML = '';
+        q.options.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = (selectedAnswers[currentStep] === idx) ? 'selected' : '';
+            btn.innerHTML = `<span>${String.fromCharCode(65 + idx)}</span>${opt}<i>${(selectedAnswers[currentStep] === idx) ? '✓' : ''}</i>`;
+            btn.onclick = () => {
+                selectedAnswers[currentStep] = idx;
+                renderQuestion();
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    async function finishQuizAndSave() {
+        const nextBtn = document.getElementById('quiz-next-btn');
+        const origText = nextBtn.innerHTML;
+        nextBtn.disabled = true;
+        nextBtn.innerHTML = 'Saving answers...';
+
+        const sleepMap = ['Before 10 PM', '10 PM – 12 AM', '12 AM – 2 AM', 'After 2 AM'];
+        const cleanMap = ['Very tidy', 'Generally tidy', 'Relaxed', 'Flexible'];
+        const noiseMap = ['Very quiet', 'Low background noise', 'Music is okay', 'Flexible'];
+
+        const chosenSleep = sleepMap[selectedAnswers[0]] || savedAnswers.sleep_schedule || '10 PM – 12 AM';
+        const chosenClean = cleanMap[selectedAnswers[1]] || savedAnswers.cleanliness || 'Generally tidy';
+        const chosenNoise = noiseMap[selectedAnswers[2]] || savedAnswers.noise_level || 'Low background noise';
+
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        formData.append('sleep_schedule', chosenSleep);
+        formData.append('cleanliness', chosenClean);
+        formData.append('noise_level', chosenNoise);
+        formData.append('consent', 'on');
+
+        try {
+            const resp = await fetch("{% url 'submit-roommate-quiz' %}", {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.message);
+            window.location.assign(data.redirect_url);
+        } catch (error) {
+            document.getElementById('quiz-save-error').textContent = error.message;
+            nextBtn.disabled = false;
+            nextBtn.innerHTML = origText;
+        }
+    }
+
+    function quizNext() {
+        if (currentStep < quizQuestions.length - 1) {
+            currentStep++;
+            renderQuestion();
+        } else {
+            if (!document.getElementById('lifestyle-consent').checked) {
+                document.getElementById('quiz-save-error').textContent = 'Confirm consent to save your answers.';
+                return;
+            }
+            finishQuizAndSave();
+        }
+    }
+
+    {% if auto_start %}
+    document.addEventListener('DOMContentLoaded', function() {
+        startQuiz();
+    });
+    {% endif %}
+
+    function quizBack() {
+        if (currentStep > 0) {
+            currentStep--;
+            renderQuestion();
+        } else {
+
+            document.getElementById('roommate-quiz').style.display = 'none';
+            document.getElementById('roommate-intro').style.display = 'block';
+
+        }
+    }
+
+    function toggleSaveMatch(btn, matchId) {
+        if (btn.classList.contains('btn-primary')) {
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-dark');
+            btn.textContent = 'Save match';
+        } else {
+            btn.classList.remove('btn-dark');
+            btn.classList.add('btn-primary');
+            btn.textContent = 'Match saved';
+        }
+
+        // Send AJAX request
+        fetch(`/api/matches/${matchId}/save/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
+            }
+        }).catch(err => console.log(err));
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+</script>
+{% endblock %}
+

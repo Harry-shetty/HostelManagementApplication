@@ -19,47 +19,17 @@ python3 manage.py runserver 8000
 ## Project Structure
 
 ```text
-Django_project/
-├── manage.py                  # Root Django CLI entrypoint (adds backend/ to sys.path)
-├── db.sqlite3                 # SQLite database
-├── requirements.txt           # Python dependencies
-│
-├── backend/                   # Backend: Django Project Configuration & Apps
-│   ├── nestora/               # Project configuration
-│   │   ├── settings.py        # Global settings, frontend paths & installed apps
-│   │   ├── urls.py            # Main URL router
-│   │   ├── test_runner.py     # Custom test runner for backend/ discovery
-│   │   └── wsgi.py / asgi.py  # WSGI/ASGI gateways
-│   │
-│   ├── student/               # Dedicated Student Portal App
-│   │   ├── views.py           # Student views (overview, discovery, quiz, wizard, status, profile)
-│   │   ├── urls.py            # Student routes
-│   │   └── tests.py           # Student test suite
-│   │
-│   ├── admin/                 # Dedicated Warden Admin Workspace App
-│   │   ├── apps.py            # Admin AppConfig (label='admin_portal')
-│   │   ├── views.py           # Admin views (overview, bedmap, draft review, runs, profile)
-│   │   ├── urls.py            # Admin routes
-│   │   └── tests.py           # Admin test suite
-│   │
-│   └── housing/               # Core Housing Domain & Shared Logic
-│       ├── models.py          # Housing & UserProfile models
-│       ├── admin.py           # Django admin registrations
-│       ├── decorators.py      # Role guards (@student_required, @admin_required)
-│       ├── views.py           # Authentication views (login, logout, context)
-│       ├── management/        # Custom commands (seed_data)
-│       └── templatetags/      # Custom SVG icon template tags
-│
-└── frontend/                  # Frontend: Templates, Styling, Scripts & Static Assets
-    ├── templates/             # HTML templates (configured in TEMPLATES['DIRS'])
-    │   ├── base.html          # Shared base layout & navigation
-    │   ├── housing/           # Login & access denied screens
-    │   ├── student/           # Student portal HTML templates
-    │   └── admin_panel/       # Admin workspace HTML templates
-    └── static/                # Static files (configured in STATICFILES_DIRS)
-        ├── css/               # Stylesheets
-        ├── js/                # Client-side scripts
-        └── *.svg / *.png      # Brand logos & favicon
+Nestora/
+??? manage.py
+??? nestora/                 # Django and Celery configuration
+??? housing/                 # Models, migrations, allocation, authentication, API
+?   ??? templates/housing/
+??? student/                 # Student portal
+?   ??? templates/student/
+??? admin_portal/            # Warden and admin workspace
+?   ??? templates/admin_panel/
+??? templates/               # Shared base template
+??? static/                  # Shared styles, scripts, and images
 ```
 
 ## User Roles & Credentials

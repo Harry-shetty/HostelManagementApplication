@@ -1,0 +1,590 @@
+{% extends 'base.html' %}
+{% load housing_tags %}
+
+{% block title %}Interactive Bed Map · {{ hostel.name|default:'Hostels' }} | Nestora Admin{% endblock %}
+{% block topbar_title %}Interactive Bed Map · {{ hostel.name|default:'Hostels' }}{% endblock %}
+
+{% block content %}
+<style>
+    .floor-map-viewport { width: 100%; overflow: auto; }
+    .floor-map-sizer { width: 100%; }
+    .floor-map-canvas { width: 100%; min-width: 680px; transform-origin: top left; box-sizing: border-box; }
+</style>
+<div class="page bed-page">
+    <div class="page-heading compact">
+        <div>
+            <span class="eyebrow">INVENTORY · {{ hostel.name|default:'HOSTELS'|upper }}</span>
+            <h1>Interactive bed map</h1>
+            <p>View live room inventory across all campus hostels and manage draft assignments.</p>
+        </div>
+        <div class="heading-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <select id="hostel-select" aria-label="Select hostel" onchange="window.location.href='?hostel=' + encodeURIComponent(this.value)">
+                {% for h in all_hostels %}
+                <option value="{{ h.slug }}" {% if hostel and h.id == hostel.id %}selected{% endif %}>{{ h.name }} · {{ h.room_summary|default:'Hostel' }}</option>
+                {% endfor %}
+            </select>
+            <select id="floor-select" aria-label="Select floor" onchange="changeFloor(this.value)">
+                {% for fl in available_floors %}
+                <option value="{{ fl }}" {% if fl == floor %}selected{% endif %}>{{ fl }}</option>
+                {% endfor %}
+            </select>
+            <a href="{% url 'inventory-manage' %}" class="btn btn-secondary">
+                {% icon 'building' 15 %} Manage inventory
+            </a>
+        </div>
+    </div>
+
+    <!-- Bed Summary Indicators -->
+    <div class="bed-summary">
+        <span><i class="available"></i> Available <b id="summary-available-count">{{ available_count }}</b></span>
+        <span><i class="occupied"></i> Occupied <b id="summary-occupied-count">{{ occupied_count }}</b></span>
+        <span><i class="reserved"></i> Reserved <b id="summary-reserved-count">{{ reserved_count }}</b></span>
+        <span><i class="accessible"></i> Accessible <b id="summary-accessible-count">{{ accessible_count }}</b></span>
+        <small><span id="summary-total-beds">{{ total_beds }}</span> beds · <span id="summary-floor-label">{{ floor }}</span></small>
+    </div>
+
+    <!-- Map Layout -->
+    <div class="map-layout">
+        <!-- Floor Panel -->
+        <section class="floor-panel">
+            <div class="floor-header">
+                <div>
+                    <h2>{{ hostel.name|default:'Hostels' }} · <span id="floor-title">{{ floor }}</span></h2>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <div class="floor-zoom-bar" aria-label="Floor plan zoom controls">
+                        <button type="button" onclick="bedmapZoom(-0.15)" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                        <button type="button" class="zoom-pct" id="admin-zoom-pct" onclick="bedmapZoomReset()" title="Reset to 100%">100%</button>
+                        <button type="button" onclick="bedmapZoom(0.15)" title="Zoom in" aria-label="Zoom in">+</button>
+                        <button type="button" onclick="bedmapZoomFit()" title="Fit floor plan to screen">Fit</button>
+                    </div>
+                    <span>Updated live · Live Sync</span>
+                </div>
+            </div>
+            
+            <div class="floor-map-viewport" id="admin-floor-viewport">
+                <div class="floor-map-sizer" id="admin-floor-sizer">
+                    <div class="floor-map floor-map-canvas" id="admin-floor-canvas">
+                        <div class="corridor-label">NORTH CORRIDOR</div>
+                        <div class="room-grid" id="rooms-grid">
+                            {% for room in all_rooms %}
+                            <button type="button" 
+                                    class="room-btn {% if room.room_number == initial_room.room_number %}selected{% endif %}"
+                                    data-room="{{ room.room_number }}"
+                                    data-floor="{{ room.floor }}"
+                                    data-wing="{{ room.wing }}"
+                                    data-gender="{{ room.gender }}"
+                                    data-access="{{ room.access_type }}"
+                                    data-type="{{ room.room_type }}"
+                                    style="{% if room.floor != floor %}display: none;{% endif %}"
+                                    onclick="selectRoom(this)">
+                                <span>
+                                    <strong>{{ room.room_number }}</strong>
+                                    <small>{{ room.room_type }} room</small>
+                                </span>
+                                <div>
+                                    {% for bed in room.beds.all %}
+                                    <i class="{{ bed.status }}" data-letter="{{ bed.bed_letter }}">{{ bed.bed_letter }}</i>
+                                    {% endfor %}
+                                </div>
+                            </button>
+                            {% endfor %}
+                        </div>
+
+                        <div class="map-utilities">
+                            <span>STAIRS</span>
+                            <span>LOUNGE</span>
+                            <span>LIFT</span>
+                            <span>LAUNDRY</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Room Details Panel -->
+        <aside class="room-panel">
+            <div class="room-panel-head">
+                <div>
+                    <span class="eyebrow">ROOM DETAILS</span>
+                    <h2 id="panel-room-number">{% if rooms %}{{ rooms.0.room_number }}{% else %}C-214{% endif %}</h2>
+                    <p id="panel-room-meta">{% if rooms %}{{ rooms.0.floor }} · {{ rooms.0.wing }} · {{ rooms.0.room_type }}{% else %}Floor 2 · North wing · Twin{% endif %}</p>
+                </div>
+                <button type="button">{% icon 'more' %}</button>
+            </div>
+
+            <div class="room-meta">
+                <span>
+                    <small>GENDER</small>
+                    <strong id="panel-room-gender">{% if rooms %}{{ rooms.0.gender }}{% else %}Female{% endif %}</strong>
+                </span>
+                <span>
+                    <small>ACCESS</small>
+                    <strong id="panel-room-access">{% if rooms %}{{ rooms.0.access_type }}{% else %}Standard{% endif %}</strong>
+                </span>
+            </div>
+
+            <div class="beds" id="panel-beds-list">
+                <h3>Bed assignments</h3>
+            </div>
+
+            <div class="assignment" id="panel-assignment-box">
+                <h3 id="reassign-section-title">Reassign bed A</h3>
+                <p id="reassign-section-desc">Drag a student here or use the accessible selection below.</p>
+                <label>Move student to vacant bed
+                    <select id="reassign-target-select" style="min-height: 42px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: white; font-size: 13px; cursor: pointer; width: 100%;">
+                        {% for b in available_target_beds %}
+                        <option value="{{ b.room.hostel.name|cut:' House'|cut:' Court'|cut:' Hall'|cut:' Residence'|cut:' Lodge' }} · {{ b.room.room_number }}{{ b.bed_letter }} · {{ b.room.room_type }}" data-bed-code="{{ b.room.room_number }}{{ b.bed_letter }}">
+                            {{ b.room.hostel.name }} · {{ b.room.room_number }}{{ b.bed_letter }} · {{ b.room.room_type }} ({{ b.room.floor }})
+                        </option>
+                        {% empty %}
+                        <option value="" disabled selected>No vacant beds currently available</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button class="btn btn-primary" type="button" id="btn-open-reassign" onclick="openReassignModal()">
+                    Review reassignment
+                </button>
+            </div>
+
+        </aside>
+    </div>
+</div>
+
+<!-- Reassignment Modal -->
+<div id="reassign-modal" class="modal-layer" style="display: none; z-index: 2000;">
+    <div class="modal small" style="max-width: 480px; width: 100%; border-radius: 18px; background: #ffffff; box-shadow: 0 25px 70px rgba(11,29,23,.28); overflow: hidden; display: flex; flex-direction: column;">
+        <div class="modal-head" style="display: flex; align-items: center; gap: 14px; padding: 20px 24px; border-bottom: 1px solid var(--line); background: #ffffff;">
+            <span class="confirm-mini" style="width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; background: var(--lime-soft); color: var(--forest);">
+                {% icon 'bed' 20 %}
+            </span>
+            <div style="flex: 1; min-width: 0;">
+                <h2 style="margin: 0 0 4px 0; font-size: 18px; font-weight: 700; color: var(--forest); line-height: 1.25;">Confirm reassignment</h2>
+                <p style="margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4;">This updates draft <strong id="modal-run-label">{{ active_run_id }}</strong> only.</p>
+            </div>
+            <button type="button" onclick="closeReassignModal()" style="cursor: pointer; background: transparent; border: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); padding: 0;" title="Close">
+                {% icon 'close' 18 %}
+            </button>
+        </div>
+        <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 18px; background: #ffffff;">
+            <div class="move-visual" style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 14px; background: #f4faf6; border: 1px solid #d8ede0; margin: 0;">
+                <div>
+                    <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase;">FROM</small>
+                    <strong id="modal-from-bed" style="display: block; margin-top: 5px; font-size: 14px; font-weight: 700; color: var(--forest);">{{ hostel.name|default:'Hostels' }} · {% if initial_room %}{{ initial_room.room_number }}A{% else %}101A{% endif %}</strong>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: center; color: var(--forest); opacity: 0.85;">
+                    {% icon 'arrow' 22 %}
+                </div>
+                <div>
+                    <small style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase;">TO</small>
+                    <strong id="modal-to-bed" style="display: block; margin-top: 5px; font-size: 14px; font-weight: 700; color: var(--forest);">{{ hostel.name|default:'Hostels' }} · {% if initial_room %}{{ initial_room.room_number }}B{% else %}102A{% endif %}</strong>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+                <label for="reassign-override-reason" style="font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--forest); text-transform: uppercase;">
+                    MANDATORY OVERRIDE REASON
+                </label>
+                <textarea id="reassign-override-reason" rows="2" required placeholder="Document why this bed reassignment is being overridden (recorded in immutable Override & Audit log)..." style="width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; font-family: inherit;"></textarea>
+            </div>
+
+            <label class="modal-check" style="display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 12.5px; cursor: pointer; color: var(--ink); line-height: 1.45;">
+                <input type="checkbox" id="reassign-constraint-check" checked style="width: 17px; height: 17px; accent-color: var(--forest); cursor: pointer; margin-top: 2px;">
+                <span>I have reviewed eligibility and room constraints.</span>
+            </label>
+        </div>
+        <div class="modal-foot" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 18px 24px; border-top: 1px solid var(--line); background: #fafbf9;">
+            <button class="btn btn-secondary" type="button" onclick="closeReassignModal()" style="height: 42px; min-height: 42px; padding: 0 18px; border-radius: 10px; font-size: 12px; font-weight: 650;">
+                Cancel
+            </button>
+            <button class="btn btn-primary" type="button" id="btn-confirm-reassign" onclick="executeReassignment()" style="height: 42px; min-height: 42px; padding: 0 20px; border-radius: 10px; font-size: 12px; font-weight: 650; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+                Confirm reassignment
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{{ rooms_data_json|json_script:"rooms-data-json" }}
+{{ floor_metrics_json|json_script:"floor-metrics-json" }}
+<script>
+    let roomsData = {};
+    try {
+        const rawJson = document.getElementById('rooms-data-json').textContent;
+        roomsData = JSON.parse(rawJson);
+    } catch (e) {
+        console.error('Error loading rooms data:', e);
+    }
+
+    let floorMetrics = {};
+    try {
+        const rawMetrics = document.getElementById('floor-metrics-json').textContent;
+        floorMetrics = JSON.parse(rawMetrics);
+    } catch (e) {
+        console.error('Error loading floor metrics:', e);
+    }
+
+    let selectedRoomNumber = '{% if initial_room %}{{ initial_room.room_number }}{% elif rooms %}{{ rooms.0.room_number }}{% else %}101{% endif %}';
+    let currentStudentId = '';
+    let currentStudentName = 'Amara Mensah';
+    const activeHostelName = "{{ hostel.name|default:'Hostels'|escapejs }}";
+    let currentAssignedBed = activeHostelName + ' · ' + selectedRoomNumber + 'A';
+
+    function changeFloor(floor) {
+        const floorSelect = document.getElementById('floor-select');
+        if (floorSelect) floorSelect.value = floor;
+
+        // 1. Instant client-side room grid toggle (0ms latency, zero network round trips)
+        const roomButtons = document.querySelectorAll('#rooms-grid .room-btn');
+        let firstVisibleBtn = null;
+        roomButtons.forEach(btn => {
+            if (btn.dataset.floor === floor) {
+                btn.style.display = '';
+                if (!firstVisibleBtn) firstVisibleBtn = btn;
+            } else {
+                btn.style.display = 'none';
+            }
+        });
+
+        // 2. Instant summary metrics update from memory
+        if (floorMetrics && floorMetrics[floor]) {
+            const m = floorMetrics[floor];
+            const elAvail = document.getElementById('summary-available-count');
+            const elOcc = document.getElementById('summary-occupied-count');
+            const elRes = document.getElementById('summary-reserved-count');
+            const elAcc = document.getElementById('summary-accessible-count');
+            const elTotal = document.getElementById('summary-total-beds');
+            if (elAvail) elAvail.textContent = m.available_count;
+            if (elOcc) elOcc.textContent = m.occupied_count;
+            if (elRes) elRes.textContent = m.reserved_count;
+            if (elAcc) elAcc.textContent = m.accessible_count;
+            if (elTotal) elTotal.textContent = m.total_beds;
+        }
+        const floorLabel = document.getElementById('summary-floor-label');
+        if (floorLabel) floorLabel.textContent = floor;
+        const floorTitle = document.getElementById('floor-title');
+        if (floorTitle) floorTitle.textContent = floor;
+
+        // 3. Select first room on floor
+        if (firstVisibleBtn) {
+            selectRoom(firstVisibleBtn);
+        }
+
+        // 4. Update browser URL history without reload
+        if (window.history && window.history.replaceState) {
+            const newUrl = new URL(window.location);
+            newUrl.searchParams.set('floor', floor);
+            window.history.replaceState({}, '', newUrl);
+        }
+    }
+
+    function selectRoom(btn) {
+        document.querySelectorAll('#rooms-grid .room-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+
+        selectedRoomNumber = btn.dataset.room;
+        renderRoomDetails(selectedRoomNumber);
+    }
+
+    function renderRoomDetails(roomNumber) {
+        const room = roomsData[roomNumber];
+        if (!room) return;
+
+        // Room Header Info
+        document.getElementById('panel-room-number').textContent = room.room_number;
+        document.getElementById('panel-room-meta').textContent = `${room.floor} · ${room.wing} · ${room.room_type}`;
+        document.getElementById('panel-room-gender').textContent = room.gender;
+        document.getElementById('panel-room-access').textContent = room.access;
+
+        // Render Bed Assignments
+        const bedsContainer = document.getElementById('panel-beds-list');
+        let bedsHtml = '<h3>Bed assignments</h3>';
+        let firstOccupied = null;
+
+        (room.beds || []).forEach(bed => {
+            if (bed.status === 'occupied') {
+                if (bed.is_draft && !firstOccupied) firstOccupied = bed;
+                bedsHtml += `
+                    <div class="bed-person" data-draft="${bed.is_draft}">
+                        <span class="bed-letter occupied">${escapeText(bed.letter)}</span>
+                        <p>
+                            <strong class="bed-student-name">${escapeText(bed.student_name || 'Occupied')}</strong>
+                            <small>${bed.student_id || 'STU-204810'} · Draft</small>
+                        </p>
+                        <span class="tag tag-success">Assigned</span>
+                    </div>
+                `;
+            } else {
+                bedsHtml += `
+                    <div class="bed-person">
+                        <span class="bed-letter available">${escapeText(bed.letter)}</span>
+                        <p>
+                            <strong>Available</strong>
+                            <small>Standard bed</small>
+                        </p>
+                        <span class="tag">Open</span>
+                    </div>
+                `;
+            }
+        });
+        bedsContainer.innerHTML = bedsHtml;
+
+        // Dynamic Reassignment Section
+        const titleEl = document.getElementById('reassign-section-title');
+        const descEl = document.getElementById('reassign-section-desc');
+        const openBtn = document.getElementById('btn-open-reassign');
+
+        if (firstOccupied) {
+            currentStudentId = firstOccupied.student_id;
+            currentStudentName = firstOccupied.student_name;
+            currentAssignedBed = `${activeHostelName} · ${room.room_number}${firstOccupied.letter}`;
+
+            if (titleEl) titleEl.textContent = `Reassign bed ${firstOccupied.letter} (${currentStudentName})`;
+            if (descEl) descEl.textContent = `Move ${currentStudentName} (${currentStudentId}) from ${currentAssignedBed} to an available bed.`;
+            if (openBtn) {
+                openBtn.disabled = false;
+                openBtn.textContent = 'Review reassignment';
+            }
+        } else {
+            currentAssignedBed = `${activeHostelName} · ${room.room_number}A`;
+            if (titleEl) titleEl.textContent = 'No draft assignment';
+            if (descEl) descEl.textContent = `Select a room with a draft assignment to reassign a student.`;
+            if (openBtn) {
+                openBtn.disabled = true;
+                openBtn.textContent = 'Review reassignment';
+            }
+        }
+    }
+
+    function openReassignModal() {
+        const targetSelect = document.getElementById('reassign-target-select');
+        const targetBed = (targetSelect && targetSelect.value) ? targetSelect.value.trim() : '';
+        if (!targetBed) {
+            alert('Please select an available vacant bed from the dropdown.');
+            return;
+        }
+
+        const fromBed = currentAssignedBed || `${activeHostelName} · ${selectedRoomNumber}A`;
+        document.getElementById('modal-from-bed').textContent = fromBed;
+        document.getElementById('modal-to-bed').textContent = targetBed;
+        document.getElementById('modal-run-label').textContent = '{{ active_run_id|escapejs }}';
+        document.getElementById('reassign-modal').style.display = 'grid';
+    }
+
+    function closeReassignModal() {
+        document.getElementById('reassign-modal').style.display = 'none';
+    }
+
+    function executeReassignment() {
+        const check = document.getElementById('reassign-constraint-check');
+        if (check && !check.checked) {
+            alert('Please confirm that you have reviewed eligibility and room constraints before reassigning.');
+            return;
+        }
+
+        const btn = document.getElementById('btn-confirm-reassign');
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = 'Reassigning...';
+        }
+
+        const fromBed = document.getElementById('modal-from-bed').textContent;
+        const targetBed = document.getElementById('modal-to-bed').textContent;
+        const reasonInput = document.getElementById('reassign-override-reason');
+        const reasonText = reasonInput ? reasonInput.value.trim() : '';
+        if (!reasonText) {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = 'Confirm reassignment';
+            }
+            alert('Please enter a mandatory override reason before confirming reassignment.');
+            if (reasonInput) reasonInput.focus();
+            return;
+        }
+
+        fetch('{% url "api-bedmap-reassign" %}', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                student_id: currentStudentId,
+                from_bed: fromBed,
+                target_bed: targetBed,
+                reason: reasonText,
+                drag_drop: window._pendingDragDrop || false,
+                constraint_checked: true,
+                run_id: '{{ active_run_id|escapejs }}'
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = 'Confirm reassignment';
+            }
+            if (data.success) {
+                window.location.reload();
+            } else {
+                alert(data.error || 'Failed to reassign bed');
+            }
+        })
+        .catch(err => {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = 'Confirm reassignment';
+            }
+            alert('Error executing reassignment: ' + err);
+        });
+    }
+
+    function escapeText(value) {
+        const element = document.createElement('span');
+        element.textContent = value;
+        return element.innerHTML;
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    window.addEventListener('click', function(event) {
+        const modal = document.getElementById('reassign-modal');
+        if (event.target === modal) {
+            closeReassignModal();
+        }
+    });
+
+    function initDragToReassign() {
+        // Make assigned student bed cards draggable from the room details panel
+        const panelBeds = document.getElementById('panel-beds-list');
+        if (panelBeds) {
+            const makeDraggable = () => {
+                panelBeds.querySelectorAll('.bed-person[data-draft="true"]').forEach(card => {
+                    const letterEl = card.querySelector('.bed-letter.occupied');
+                    if (letterEl) {
+                        card.setAttribute('draggable', 'true');
+                        card.style.cursor = 'grab';
+                        card.title = 'Drag onto a vacant room tile on the floor map to reassign';
+                        card.ondragstart = (e) => {
+                            const letter = letterEl.textContent.trim();
+                            const fromBed = `${activeHostelName} · ${selectedRoomNumber}${letter}`;
+                            e.dataTransfer.setData('application/json', JSON.stringify({
+                                student_id: roomsData[selectedRoomNumber].beds.find(bed => bed.letter === letter)?.student_id,
+                                from_bed: fromBed,
+                            }));
+                            e.dataTransfer.effectAllowed = 'move';
+                        };
+                    }
+                });
+            };
+            makeDraggable();
+            new MutationObserver(makeDraggable).observe(panelBeds, { childList: true, subtree: true });
+        }
+
+        // Make floor map room tiles drop targets for vacant beds
+        document.querySelectorAll('#rooms-grid .room-btn').forEach(btn => {
+            btn.addEventListener('dragover', (e) => {
+                const roomNo = btn.dataset.room;
+                const roomObj = roomsData[roomNo];
+                const hasVacant = roomObj && (roomObj.beds || []).some(b => b.status === 'available');
+                if (hasVacant) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    btn.style.outline = '2px dashed var(--lime)';
+                }
+            });
+            btn.addEventListener('dragleave', () => {
+                btn.style.outline = '';
+            });
+            btn.addEventListener('drop', (e) => {
+                e.preventDefault();
+                btn.style.outline = '';
+                const roomNo = btn.dataset.room;
+                const roomObj = roomsData[roomNo];
+                if (!roomObj) return;
+                const vacantBed = (roomObj.beds || []).find(b => b.status === 'available');
+                if (!vacantBed) {
+                    alert(`Room ${roomNo} has no vacant beds available.`);
+                    return;
+                }
+                let payload = {};
+                try {
+                    payload = JSON.parse(e.dataTransfer.getData('application/json') || '{}');
+                } catch (err) {}
+                const fromBed = payload.from_bed || currentAssignedBed || `${activeHostelName} · ${selectedRoomNumber}A`;
+                if (!payload.student_id) return;
+                currentStudentId = payload.student_id;
+                const targetBed = `${activeHostelName} · ${roomNo}${vacantBed.letter} · ${roomObj.room_type || 'Room'}`;
+
+                window._pendingDragDrop = true;
+                document.getElementById('modal-from-bed').textContent = fromBed;
+                document.getElementById('modal-to-bed').textContent = targetBed;
+                const reasonEl = document.getElementById('reassign-override-reason');
+                if (reasonEl) reasonEl.value = '';
+                document.getElementById('reassign-modal').style.display = 'grid';
+            });
+        });
+    }
+
+    // Zoom controller preserving exact floor plan alignment across all screen sizes
+    let adminZoomScale = 1;
+    function applyAdminZoom(scale) {
+        adminZoomScale = Math.max(0.45, Math.min(1.5, Number(scale.toFixed(2))));
+        const viewport = document.getElementById('admin-floor-viewport');
+        const canvas = document.getElementById('admin-floor-canvas');
+        const sizer = document.getElementById('admin-floor-sizer');
+        const pctEl = document.getElementById('admin-zoom-pct');
+        if (!canvas || !sizer) return;
+        if (adminZoomScale === 1 && viewport && viewport.clientWidth >= 680) {
+            canvas.style.width = '100%';
+            canvas.style.transform = 'none';
+            sizer.style.width = '100%';
+            sizer.style.height = 'auto';
+        } else {
+            canvas.style.width = '680px';
+            canvas.style.transform = `scale(${adminZoomScale})`;
+            sizer.style.width = `${Math.ceil(canvas.offsetWidth * adminZoomScale)}px`;
+            sizer.style.height = `${Math.ceil(canvas.offsetHeight * adminZoomScale)}px`;
+        }
+        if (pctEl) pctEl.textContent = `${Math.round(adminZoomScale * 100)}%`;
+    }
+    function bedmapZoom(delta) {
+        applyAdminZoom(adminZoomScale + delta);
+    }
+    function bedmapZoomReset() {
+        applyAdminZoom(1);
+        const viewport = document.getElementById('admin-floor-viewport');
+        if (viewport) viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
+    }
+    function bedmapZoomFit() {
+        const viewport = document.getElementById('admin-floor-viewport');
+        if (!viewport) return;
+        const avail = viewport.clientWidth - 4;
+        applyAdminZoom(avail < 680 ? (avail / 680) : 1);
+        viewport.scrollLeft = 0;
+    }
+    window.addEventListener('resize', bedmapZoomFit);
+
+    // Initialize room details, drag-to-reassign, live sync, and auto-fit zoom on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        renderRoomDetails(selectedRoomNumber);
+        initDragToReassign();
+        bedmapZoomFit();
+    });
+</script>
+{% endblock %}
+

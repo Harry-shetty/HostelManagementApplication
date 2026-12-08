@@ -1,0 +1,172 @@
+{% load housing_tags %}
+
+<div class="page-heading">
+    <div>
+        {% if application %}<span class="eyebrow">APPLICATION {{ application.application_id }}</span>{% endif %}
+        <h1>Allocation status</h1>
+        <p>Track your housing application, approval, and allocation letter.</p>
+    </div>
+    <span class="tag {% if state == 'published' %}tag-success{% elif state == 'missing' or state == 'in_progress' %}tag-neutral{% else %}tag-warning{% endif %}">
+        {% if state == 'published' %}Allocated &amp; Published
+        {% elif state == 'waitlisted' %}Waitlisted
+        {% elif state == 'under_review' %}Under review
+        {% elif state == 'submitted' %}Submitted
+        {% else %}Not submitted{% endif %}
+    </span>
+</div>
+
+{% if state == 'missing' or state == 'in_progress' %}
+<div class="status-banner status-banner-empty" style="border: 1px dashed var(--line);">
+    <span>{% icon 'file' 28 %}</span>
+    <div>
+        {% if state == 'in_progress' %}
+            <h2>Your application is in progress.</h2>
+            <p>Complete and submit it to be considered for housing.</p>
+        {% else %}
+            <h2>No submitted application</h2>
+            <p>Submit a housing application to be considered for a room.</p>
+        {% endif %}
+    </div>
+    <div>
+        <a href="{% url 'application' %}" class="btn btn-primary btn-lime">
+            {% if state == 'in_progress' %}Continue application{% else %}Start application{% endif %} {% icon 'arrow' 16 %}
+        </a>
+    </div>
+</div>
+{% elif state == 'published' %}
+<div class="status-banner" style="background: linear-gradient(105deg, var(--forest) 0%, #174c3c 100%); color: white; border: 1px solid #236450;">
+    <span style="background: var(--lime); color: #0c1a14; border-radius: 50%;">
+        {% icon 'check' 32 %}
+    </span>
+    <div>
+        <h2 style="color: white;">Your room assignment is published.</h2>
+        <p style="color: #b9d7cc;">Approved by {{ approval.approved_by }}. Your official allocation letter is available below.</p>
+    </div>
+    <div style="background: rgba(255,255,255,0.08); padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);">
+        <small style="color: var(--lime);">OFFICIAL MOVE-IN</small>
+        <strong>{{ letter.move_in_date|default:"To be announced" }}</strong>
+    </div>
+</div>
+
+<section class="panel" style="margin-bottom: 24px; padding: 24px; border: 1px solid var(--forest);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <span class="eyebrow">CONFIRMED RESIDENTIAL ASSIGNMENT</span>
+            <h2 style="margin: 0; color: var(--forest);">{{ letter.hostel_name }} &middot; Room {{ letter.room_number }}</h2>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'student-letter' %}" class="btn btn-primary">
+                {% icon 'download' 16 %} View Official Allocation Letter
+            </a>
+            <a href="{% url 'hostel-change' %}" class="btn btn-secondary">
+                {% icon 'arrow' 14 %} Hostel Change Request
+            </a>
+        </div>
+    </div>
+
+    <div class="confirmed-meta-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; padding: 18px; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 20px;">
+        <div>
+            <small style="display: block;">Assigned bed</small>
+            <strong>Bed {{ letter.bed_letter }}{% if letter.room_type %} &middot; {{ letter.room_type }}{% endif %}</strong>
+        </div>
+        {% for match in roommates %}
+        <div>
+            <small style="display: block;">Matched roommate</small>
+            <strong>{{ match.suggested_student.name }}</strong>
+            <small style="display: block;">{{ match.compatibility_score }}% compatibility</small>
+        </div>
+        {% endfor %}
+        {% if hostel %}
+        <div>
+            <small style="display: block;">Residential fee</small>
+            <strong>{{ hostel.formatted_price }} / semester</strong>
+        </div>
+        {% endif %}
+        <div>
+            <small style="display: block;">Letter reference</small>
+            <code>{{ letter.letter_id }}</code>
+        </div>
+    </div>
+    {% if room_change_request %}
+        <p><strong>Latest hostel change request</strong> &middot; {{ room_change_request.get_status_display }}</p>
+    {% endif %}
+    <p style="margin: 0; font-size: 12px; color: var(--muted);">
+        Bring your student ID and allocation letter to the hostel reception for check-in.
+    </p>
+</section>
+{% else %}
+<div class="status-banner">
+    <span>{% icon 'clock' 28 %}</span>
+    <div>
+        {% if state == 'waitlisted' %}
+            <h2>Your application is on the waiting list.</h2>
+            <p>Check this page for updates from the housing office.</p>
+        {% elif state == 'under_review' %}
+            <h2>Your application is under review.</h2>
+            <p>Your room assignment will appear here after an authorised approval and publication.</p>
+        {% else %}
+            <h2>Your housing application has been submitted.</h2>
+            <p>The housing team will review your application before allocations are published.</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% if application or letter %}
+<div class="status-grid">
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Application timeline</h2>
+            {% if application.cycle %}<span>{{ application.cycle.academic_year }}</span>
+            {% elif application %}<span>{{ application.academic_year }}</span>
+            {% elif letter.academic_year %}<span>{{ letter.academic_year }}</span>{% endif %}
+        </div>
+        {% if application %}
+            <div class="timeline-item {% if state == 'in_progress' %}current{% else %}done{% endif %}">
+                <span>{% if state != 'in_progress' %}{% icon 'check' 14 %}{% endif %}</span>
+                <p><strong>Application submitted</strong>
+                    {% if application.submitted_at %}<small>{{ application.submitted_at|date:"j M Y, g:i A" }}</small>{% endif %}
+                </p>
+            </div>
+            {% if state != 'in_progress' %}
+            <div class="timeline-item {% if eligibility_status == 'Verified' %}done{% endif %}">
+                <span>{% if eligibility_status == 'Verified' %}{% icon 'check' 14 %}{% endif %}</span>
+                <p><strong>Eligibility</strong><small>{{ eligibility_status }}
+                    {% if application.document_file or application.document_status != 'pending' %} &middot; Documents {{ application.get_document_status_display|lower }}{% endif %}
+                </small></p>
+            </div>
+            {% endif %}
+        {% endif %}
+        <div class="timeline-item {% if state == 'published' or state == 'waitlisted' %}done{% elif state == 'under_review' %}current{% endif %}">
+            <span>{% if state == 'published' or state == 'waitlisted' %}{% icon 'check' 14 %}{% endif %}</span>
+            <p><strong>Allocation review</strong>
+                {% if state == 'published' or state == 'waitlisted' %}<small>Completed</small>
+                {% elif state == 'under_review' %}<small>In progress</small>{% endif %}
+            </p>
+        </div>
+        <div class="timeline-item {% if state == 'published' %}done{% endif %}">
+            <span>{% if state == 'published' %}{% icon 'check' 14 %}{% endif %}</span>
+            <p><strong>Allocation letter issued</strong>
+                {% if letter %}<small>{{ letter.generated_at|date:"j M Y, g:i A" }}</small>{% endif %}
+            </p>
+        </div>
+
+        {% if preferences %}
+        <div style="margin-top: 24px;">
+            <h3>Ranked preferences</h3>
+            <ol>
+                {% for preference in preferences %}
+                <li>{% if preference.hostel %}{{ preference.hostel.name }}{% if preference.room_type %} &middot; {% endif %}{% endif %}{{ preference.room_type }}</li>
+                {% endfor %}
+            </ol>
+        </div>
+        {% endif %}
+    </section>
+    <section class="panel policy-panel">
+        <span class="policy-icon">{% icon 'shield' %}</span>
+        <h2>Allocation support</h2>
+        <p>Contact the Warden Office with questions about your application, room assignment, or accessibility needs.</p>
+        <a href="mailto:housing@nestora.edu">housing@nestora.edu</a>
+    </section>
+</div>
+{% endif %}
